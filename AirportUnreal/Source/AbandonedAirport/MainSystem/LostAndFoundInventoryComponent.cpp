@@ -1,0 +1,144 @@
+// Copyright Epic Games, Inc. All Rights Reserved.
+
+#include "LostAndFoundInventoryComponent.h"
+#include "LostAndFoundItemDefinition.h"
+
+ULostAndFoundInventoryComponent::ULostAndFoundInventoryComponent()
+{
+	PrimaryComponentTick.bCanEverTick = false;
+	Slots.SetNum(SlotCount);
+}
+
+void ULostAndFoundInventoryComponent::BeginPlay()
+{
+	Super::BeginPlay();
+	Slots.SetNum(FMath::Max(1, SlotCount));
+	EquippedSlotIndex = INDEX_NONE;
+}
+
+bool ULostAndFoundInventoryComponent::CanAddItem(ULostAndFoundItemDefinition* ItemDefinition, int32 Quantity) const
+{
+	if (!IsValid(ItemDefinition) || Quantity <= 0 || Slots.Num() == 0)
+	{
+		return false;
+	}
+
+	int32 Remaining = Quantity;
+	const int32 MaxStackSize = FMath::Max(1, ItemDefinition->MaxStackSize);
+
+	if (MaxStackSize > 1)
+	{
+		for (const FLOFInventorySlot& Slot : Slots)
+		{
+			if (!Slot.IsEmpty() && Slot.ItemDefinition->ItemId == ItemDefinition->ItemId)
+			{
+				Remaining -= FMath::Max(0, MaxStackSize - Slot.Quantity);
+				if (Remaining <= 0)
+				{
+					return true;
+				}
+			}
+		}
+	}
+
+	for (const FLOFInventorySlot& Slot : Slots)
+	{
+		if (Slot.IsEmpty())
+		{
+			Remaining -= MaxStackSize;
+			if (Remaining <= 0)
+			{
+				return true;
+			}
+		}
+	}
+
+	return false;
+}
+
+bool ULostAndFoundInventoryComponent::TryAddItem(ULostAndFoundItemDefinition* ItemDefinition, int32 Quantity)
+{
+	if (!CanAddItem(ItemDefinition, Quantity))
+	{
+		return false;
+	}
+
+	int32 Remaining = Quantity;
+	const int32 MaxStackSize = FMath::Max(1, ItemDefinition->MaxStackSize);
+
+	if (MaxStackSize > 1)
+	{
+		for (FLOFInventorySlot& Slot : Slots)
+		{
+			if (!Slot.IsEmpty() && Slot.ItemDefinition->ItemId == ItemDefinition->ItemId)
+			{
+				const int32 Added = FMath::Min(Remaining, MaxStackSize - Slot.Quantity);
+				Slot.Quantity += Added;
+				Remaining -= Added;
+				if (Remaining <= 0)
+				{
+					BroadcastInventoryChanged();
+					return true;
+				}
+			}
+		}
+	}
+
+	for (FLOFInventorySlot& Slot : Slots)
+	{
+		if (Slot.IsEmpty())
+		{
+			const int32 Added = FMath::Min(Remaining, MaxStackSize);
+			Slot.ItemDefinition = ItemDefinition;
+			Slot.Quantity = Added;
+			Remaining -= Added;
+			if (Remaining <= 0)
+			{
+				BroadcastInventoryChanged();
+				return true;
+			}
+		}
+	}
+
+	return false;
+}
+
+bool ULostAndFoundInventoryComponent::EquipSlot(int32 SlotIndex)
+{
+	if (!Slots.IsValidIndex(SlotIndex) || Slots[SlotIndex].IsEmpty())
+	{
+		return false;
+	}
+
+	if (EquippedSlotIndex == SlotIndex)
+	{
+		Unequip();
+		return true;
+	}
+
+	EquippedSlotIndex = SlotIndex;
+	OnEquippedItemChanged.Broadcast(EquippedSlotIndex, GetEquippedItemDefinition());
+	OnInventoryChanged.Broadcast();
+	return true;
+}
+
+void ULostAndFoundInventoryComponent::Unequip()
+{
+	if (EquippedSlotIndex != INDEX_NONE)
+	{
+		EquippedSlotIndex = INDEX_NONE;
+		OnEquippedItemChanged.Broadcast(INDEX_NONE, nullptr);
+		OnInventoryChanged.Broadcast();
+	}
+}
+
+ULostAndFoundItemDefinition* ULostAndFoundInventoryComponent::GetEquippedItemDefinition() const
+{
+	return Slots.IsValidIndex(EquippedSlotIndex) ? Slots[EquippedSlotIndex].ItemDefinition.Get() : nullptr;
+}
+
+void ULostAndFoundInventoryComponent::BroadcastInventoryChanged()
+{
+	OnInventoryChanged.Broadcast();
+	OnEquippedItemChanged.Broadcast(EquippedSlotIndex, GetEquippedItemDefinition());
+}
