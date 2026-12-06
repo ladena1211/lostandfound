@@ -68,6 +68,7 @@ private:
     void MoveTruck(float DeltaSeconds);
     void UpdateCab(float DeltaSeconds);
     void UpdateArrival(float DeltaSeconds);
+    void SkipIntro();
     bool ResolveGround(const FVector& Position, float& Height) const;
     bool FindExit(FVector& Exit) const;
     void ShowPrompt();

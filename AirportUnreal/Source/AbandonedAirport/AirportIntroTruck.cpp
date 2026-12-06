@@ -18,6 +18,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
+#include "Misc/Paths.h"
 #include "Styling/CoreStyle.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/SBoxPanel.h"
@@ -211,6 +212,11 @@ void AAirportIntroTruck::Tick(float DeltaSeconds)
     UpdateCab(DeltaSeconds);
     if (bAutomaticArrival)
     {
+        if (ArrivalTime == 0.f && (Player->WasInputKeyJustPressed(EKeys::SpaceBar) || Player->WasInputKeyJustPressed(EKeys::Enter)))
+        {
+            SkipIntro();
+            return;
+        }
         UpdateArrival(Duration);
         return;
     }
@@ -262,6 +268,7 @@ void AAirportIntroTruck::TakeDriverSeat(APlayerController& Player, ACharacter& C
         {
             Camera->StartCameraFade(1.f, 0.f, 1.1f, FLinearColor::Black, false);
         }
+        ShowPrompt();
         UE_LOG(LogTemp, Display, TEXT("Airport intro: automatic departure"));
     }
     else
@@ -456,6 +463,31 @@ void AAirportIntroTruck::UpdateArrival(float DeltaSeconds)
     }
 }
 
+void AAirportIntroTruck::SkipIntro()
+{
+    using namespace AirportIntro;
+    const float RouteLength = Route->GetSplineLength();
+    Distance = RouteLength;
+    Speed = 0.f;
+    FVector EndPos = Route->GetLocationAtDistanceAlongSpline(RouteLength, ESplineCoordinateSpace::World);
+    FRotator EndRot = Route->GetRotationAtDistanceAlongSpline(RouteLength, ESplineCoordinateSpace::World);
+    EndRot.Pitch = 0.f;
+    EndRot.Roll = 0.f;
+    float Ground = EndPos.Z;
+    if (ResolveGround(EndPos, Ground))
+    {
+        EndPos.Z = Ground + ChassisHeight;
+    }
+    else
+    {
+        EndPos.Z = GetActorLocation().Z;
+    }
+    SetActorLocationAndRotation(EndPos, EndRot, false, nullptr, ETeleportType::TeleportPhysics);
+    ArrivalTime = ArrivalHold + ArrivalFade + .05f;
+    UE_LOG(LogTemp, Display, TEXT("Airport intro: skipped by player"));
+    ExitTruck();
+}
+
 bool AAirportIntroTruck::CanExitTruck() const
 {
     using namespace AirportIntro;
@@ -587,6 +619,10 @@ bool AAirportIntroTruck::ExitTruck()
 
 FText AAirportIntroTruck::Prompt() const
 {
+    if (bAutomaticArrival)
+    {
+        return LOCTEXT("AutoArrival", "폐공항 진입 중");
+    }
     if (bCanStepOut)
     {
         return LOCTEXT("Parked", "PARKED  ·  E  Exit truck");
@@ -603,6 +639,10 @@ FText AAirportIntroTruck::Prompt() const
 
 FText AAirportIntroTruck::ControlsPrompt() const
 {
+    if (bAutomaticArrival)
+    {
+        return LOCTEXT("SkipIntro", "Space / Enter   건너뛰기");
+    }
     return bCanStepOut
         ? LOCTEXT("Walk", "Follow the marked walkway to the terminal.")
         : LOCTEXT("Controls", "W / S   Drive     A / D   Steer     Space   Brake");
@@ -614,6 +654,8 @@ void AAirportIntroTruck::ShowPrompt()
     {
         return;
     }
+    static const auto Font = MakeShared<FCompositeFont>(NAME_None,
+        FPaths::ProjectContentDir() / TEXT("AirportMenuUI/MenuSans.ttf"), EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
     Overlay = SNew(SOverlay)
         + SOverlay::Slot()
         .HAlign(HAlign_Center)
@@ -628,13 +670,13 @@ void AAirportIntroTruck::ShowPrompt()
                 SNew(SVerticalBox)
                 + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
                 [
-                    SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Bold", 15))
+                    SNew(STextBlock).Font(FSlateFontInfo(Font, 15))
                         .ColorAndOpacity(FLinearColor(.91f, .93f, .87f))
                         .Text(TAttribute<FText>::Create(TAttribute<FText>::FGetter::CreateUObject(this, &AAirportIntroTruck::Prompt)))
                 ]
                 + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 4, 0, 0)
                 [
-                    SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Regular", 14))
+                    SNew(STextBlock).Font(FSlateFontInfo(Font, 14))
                         .ColorAndOpacity(FLinearColor(.91f,.70f,.43f))
                         .Text(TAttribute<FText>::Create(TAttribute<FText>::FGetter::CreateUObject(this, &AAirportIntroTruck::ControlsPrompt)))
                 ]

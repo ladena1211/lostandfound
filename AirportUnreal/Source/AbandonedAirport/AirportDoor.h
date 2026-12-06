@@ -91,6 +91,7 @@ private:
 
     float Progress = 0;
     bool bOpening = false;
+    bool bWaitingForPawnClear = false;
 };
 
 UCLASS()
@@ -177,6 +178,10 @@ private:
     TWeakObjectPtr<class USpotLightComponent> LockerViewFill;
     void ToggleFlashlight();
     void UpdateFlashlightVisibility();
+    void StartJump();
+    void StopJump();
+    void UpdateCameraStairSmoothing(ACharacter& Character, float DeltaSeconds);
+    void UpdateFlashlightAndAmbient(ACharacter& Character, float DeltaSeconds);
     AAirportDoor* FindAimedDoor(const FVector& Start, const FVector& Direction, const APawn* Pawn) const;
     void TickEntrance(APlayerController& Player, APawn* Pawn, float DeltaSeconds);
     void SetInteractionPrompt(const TCHAR* Label = nullptr);
@@ -190,13 +195,23 @@ private:
     TWeakObjectPtr<class USpotLightComponent> Flashlight;
     TWeakObjectPtr<class UStaticMeshComponent> FlashlightView;
     TWeakObjectPtr<class UPointLightComponent> FlashlightFill;
+    TWeakObjectPtr<class UPointLightComponent> NightAmbientFill;
     TWeakObjectPtr<class UMaterialInstanceDynamic> FlashlightLens;
     TWeakObjectPtr<class UMaterialInstanceDynamic> FlashlightStatus;
     bool bFlashlightOn = false;
+    float FlashlightIntensityScale = 1.f;
+    float NightAmbientAlpha = 0.f;
     TWeakObjectPtr<class USkeletalMeshComponent> ReplacedFirstPersonMesh;
     TWeakObjectPtr<class UCharacterMovementComponent> PlayerMovement;
+    TWeakObjectPtr<UCameraComponent> PlayerCamera;
+    FVector BaseCameraRelativeLocation = FVector::ZeroVector;
+    float LastPawnZ = 0.f;
+    bool bHasLastPawnZ = false;
+    float CameraSmoothZOffset = 0.f;
     TWeakObjectPtr<APawn> LastPawn;
     float OriginalWalkSpeed = 0.f;
+    float OriginalJumpZVelocity = 0.f;
+    float OriginalAirControl = 0.f;
     float FlashlightStepPhase = 0.f;
     float FlashlightStride = 0.f;
     TArray<TWeakObjectPtr<AAirportDoor>> InteractionDoors;

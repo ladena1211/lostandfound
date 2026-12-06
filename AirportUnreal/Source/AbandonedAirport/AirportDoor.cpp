@@ -53,6 +53,13 @@ constexpr float DetectorNeedleStop = 56.f;
 constexpr float DetectorNeedleRest = -76.f;
 constexpr float WalkSpeedScale = .80f;
 constexpr float RunSpeedScale = 650.f / 600.f;
+constexpr float PlayerJumpZVelocity = 480.f;
+constexpr float PlayerAirControl = 0.35f;
+constexpr float FlashlightBaseIntensity = 320.f;
+constexpr float FlashlightMinScale = 0.15f;
+constexpr float FlashlightDimStartDist = 220.f;
+constexpr float FlashlightDimMinDist = 35.f;
+constexpr float NightAmbientBaseIntensity = 0.14f;
 constexpr float DoorInteractionRange = 245.f;
 constexpr float EntranceHoldDuration = .62f;
 constexpr float EntranceFadeOut = .22f;
@@ -138,6 +145,7 @@ void AAirportDoor::Toggle(const FVector& Eye, const FVector& Aim)
         }
     }
     bOpening = !bOpening;
+    bWaitingForPawnClear = false;
     SetActorTickEnabled(true);
 }
 
@@ -164,6 +172,7 @@ bool AAirportDoor::IsBlocked(float Alpha) const
 
 void AAirportDoor::ApplyMotion(float Alpha)
 {
+    const bool bBlockPawn = !bOpening && Alpha <= 0.05f && !bWaitingForPawnClear;
     for (FAirportDoorLeaf& Leaf : Leaves)
     {
         const FTransform Motion = Leaf.Motion(Alpha);
@@ -174,6 +183,7 @@ void AAirportDoor::ApplyMotion(float Alpha)
                 Leaf.Pieces[Index]->SetActorTransform(Leaf.RestTransforms[Index] * Motion, false, nullptr, ETeleportType::TeleportPhysics);
             }
         }
+        Leaf.Barrier->SetCollisionResponseToChannel(ECC_Pawn, bBlockPawn ? ECR_Block : ECR_Ignore);
         Leaf.Barrier->SetWorldLocationAndRotation(Motion.TransformPosition(Leaf.BoxCenter), Motion.GetRotation());
     }
 }
@@ -181,25 +191,37 @@ void AAirportDoor::ApplyMotion(float Alpha)
 void AAirportDoor::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    if (bWaitingForPawnClear)
+    {
+        if (!IsBlocked(0.f))
+        {
+            bWaitingForPawnClear = false;
+            ApplyMotion(0.f);
+            SetActorTickEnabled(false);
+        }
+        return;
+    }
     const float Target = bOpening ? 1 : 0;
-    // Test short increments even after a slow frame to avoid stepping through the player.
     float Remaining = FMath::Min(DeltaSeconds * 1.25f, 0.20f);
     while (Remaining > UE_KINDA_SMALL_NUMBER)
     {
         const float Step = FMath::Min(Remaining, 0.025f);
         const float Next = FMath::FInterpConstantTo(Progress, Target, Step, 1);
         const float Alpha = FMath::SmoothStep(0.f, 1.f, Next);
-        if (IsBlocked(Alpha))
-        {
-            return;
-        }
         Progress = Next;
-        ApplyMotion(Alpha);
         if (Progress == Target)
         {
+            if (!bOpening && IsBlocked(0.f))
+            {
+                bWaitingForPawnClear = true;
+                ApplyMotion(Alpha);
+                return;
+            }
+            ApplyMotion(Alpha);
             SetActorTickEnabled(false);
             return;
         }
+        ApplyMotion(Alpha);
         Remaining -= Step;
     }
 }
@@ -261,6 +283,8 @@ void UAirportDoorInput::Tick(float DeltaSeconds)
         Input->BindKey(EKeys::Two, IE_Pressed, this, &UAirportDoorInput::SelectPurifier);
         Input->BindKey(EKeys::I, IE_Pressed, this, &UAirportDoorInput::ToggleInventory);
         Input->BindKey(EKeys::T, IE_Pressed, this, &UAirportDoorInput::ToggleFlashlight);
+        Input->BindKey(EKeys::SpaceBar, IE_Pressed, this, &UAirportDoorInput::StartJump);
+        Input->BindKey(EKeys::SpaceBar, IE_Released, this, &UAirportDoorInput::StopJump);
         LocalController->PushInputComponent(Input);
     }
 
@@ -275,7 +299,16 @@ void UAirportDoorInput::Tick(float DeltaSeconds)
             {
                 UCharacterMovementComponent* Movement = Character->GetCharacterMovement();
                 PlayerMovement = Movement;
+                PlayerCamera = Camera;
+                BaseCameraRelativeLocation = Camera->GetRelativeLocation();
+                LastPawnZ = Character->GetActorLocation().Z;
+                bHasLastPawnZ = true;
+                CameraSmoothZOffset = 0.f;
                 OriginalWalkSpeed = Movement->MaxWalkSpeed;
+                OriginalJumpZVelocity = Movement->JumpZVelocity;
+                OriginalAirControl = Movement->AirControl;
+                Movement->JumpZVelocity = PlayerJumpZVelocity;
+                Movement->AirControl = PlayerAirControl;
                 CreateHeldFlashlight(*Character, *Camera);
                 CreateFieldTools(*Character, *Camera);
                 AddControlHints();
@@ -299,7 +332,9 @@ void UAirportDoorInput::Tick(float DeltaSeconds)
 
     if (PlayerMovement.IsValid())
     {
-        const ACharacter* Character = CastChecked<ACharacter>(Pawn);
+        ACharacter* Character = CastChecked<ACharacter>(Pawn);
+        UpdateCameraStairSmoothing(*Character, DeltaSeconds);
+        UpdateFlashlightAndAmbient(*Character, DeltaSeconds);
         const float GroundSpeed = Character->GetCharacterMovement()->IsMovingOnGround()
             ? static_cast<float>(Character->GetVelocity().Size2D()) : 0.f;
         const float Pace = FMath::Clamp(GroundSpeed / 430.f, 0.f, 1.f);
@@ -419,6 +454,108 @@ void UAirportDoorInput::UpdateFlashlightVisibility()
     {
         Lamp->SetVisibility(bFlashlightOn && !bHiding);
     }
+    if (UPointLightComponent* Ambient = NightAmbientFill.Get())
+    {
+        Ambient->SetVisibility(!bHiding);
+    }
+}
+
+void UAirportDoorInput::StartJump()
+{
+    if (InventoryPanel || bHiding || bEntranceFading || !Controller.IsValid() || Controller->IsMoveInputIgnored())
+    {
+        return;
+    }
+    if (ACharacter* Character = Cast<ACharacter>(Controller->GetPawn()))
+    {
+        Character->Jump();
+    }
+}
+
+void UAirportDoorInput::StopJump()
+{
+    if (!Controller.IsValid())
+    {
+        return;
+    }
+    if (ACharacter* Character = Cast<ACharacter>(Controller->GetPawn()))
+    {
+        Character->StopJumping();
+    }
+}
+
+void UAirportDoorInput::UpdateCameraStairSmoothing(ACharacter& Character, float DeltaSeconds)
+{
+    UCameraComponent* Camera = PlayerCamera.Get();
+    if (!Camera)
+    {
+        return;
+    }
+    if (bHiding || bEntranceFading)
+    {
+        bHasLastPawnZ = false;
+        CameraSmoothZOffset = 0.f;
+        return;
+    }
+
+    const float CurrentZ = Character.GetActorLocation().Z;
+    if (!bHasLastPawnZ)
+    {
+        LastPawnZ = CurrentZ;
+        bHasLastPawnZ = true;
+        CameraSmoothZOffset = 0.f;
+        return;
+    }
+
+    const float DeltaZ = CurrentZ - LastPawnZ;
+    LastPawnZ = CurrentZ;
+
+    if (FMath::Abs(DeltaZ) > 55.f)
+    {
+        // Large Z jump (teleport/respawn): snap immediately.
+        CameraSmoothZOffset = 0.f;
+    }
+    else if (Character.GetCharacterMovement()->IsMovingOnGround() && FMath::Abs(DeltaZ) > 1.2f)
+    {
+        // Absorb sudden stair/step vertical snaps and ease the camera smoothly.
+        CameraSmoothZOffset = FMath::Clamp(CameraSmoothZOffset - DeltaZ, -38.f, 38.f);
+    }
+
+    CameraSmoothZOffset = FMath::FInterpTo(CameraSmoothZOffset, 0.f, DeltaSeconds, 13.f);
+    if (FMath::Abs(CameraSmoothZOffset) < 0.05f)
+    {
+        CameraSmoothZOffset = 0.f;
+    }
+    Camera->SetRelativeLocation(BaseCameraRelativeLocation + FVector(0.f, 0.f, CameraSmoothZOffset));
+}
+
+void UAirportDoorInput::UpdateFlashlightAndAmbient(ACharacter& Character, float DeltaSeconds)
+{
+    if (USpotLightComponent* Lamp = Flashlight.Get(); Lamp && bFlashlightOn && !bHiding)
+    {
+        float TargetScale = 1.f;
+        const FVector Start = Lamp->GetComponentLocation();
+        const FVector End = Start + Lamp->GetForwardVector() * FlashlightDimStartDist;
+        FHitResult Hit;
+        FCollisionQueryParams Params(SCENE_QUERY_STAT(FlashlightProximity), false, &Character);
+        if (GetWorld()->SweepSingleByChannel(Hit, Start, End, FQuat::Identity,
+            ECC_Visibility, FCollisionShape::MakeSphere(8.f), Params))
+        {
+            const float Dist = Hit.Distance;
+            const float Alpha = FMath::Clamp(
+                (Dist - FlashlightDimMinDist) / (FlashlightDimStartDist - FlashlightDimMinDist), 0.f, 1.f);
+            TargetScale = FMath::Lerp(FlashlightMinScale, 1.f, Alpha * Alpha);
+        }
+        FlashlightIntensityScale = FMath::FInterpTo(FlashlightIntensityScale, TargetScale, DeltaSeconds, 10.f);
+        Lamp->SetIntensity(FlashlightBaseIntensity * FlashlightIntensityScale);
+    }
+
+    if (UPointLightComponent* Ambient = NightAmbientFill.Get())
+    {
+        const float TargetAmbient = bHiding ? 0.f : (bFlashlightOn ? 0.35f : 1.f);
+        NightAmbientAlpha = FMath::FInterpTo(NightAmbientAlpha, TargetAmbient, DeltaSeconds, bFlashlightOn ? 4.f : 1.4f);
+        Ambient->SetIntensity(NightAmbientBaseIntensity * NightAmbientAlpha);
+    }
 }
 
 void UAirportDoorInput::CreateHeldFlashlight(ACharacter& Character, UCameraComponent& Camera)
@@ -488,16 +625,38 @@ void UAirportDoorInput::CreateHeldFlashlight(ACharacter& Character, UCameraCompo
     Lamp->SetRelativeLocation(Mesh ? FlashlightEmitter : FVector::ZeroVector);
     Lamp->SetMobility(EComponentMobility::Movable);
     Lamp->SetIntensityUnits(ELightUnits::Candelas);
-    Lamp->SetIntensity(850.f);
-    Lamp->SetLightColor(FLinearColor(.93f, .95f, 1.f));
-    Lamp->SetAttenuationRadius(1050.f);
-    Lamp->SetInnerConeAngle(7.f);
-    Lamp->SetOuterConeAngle(17.f);
+    Lamp->SetIntensity(FlashlightBaseIntensity);
+    Lamp->SetLightColor(FLinearColor(.94f, .96f, 1.f));
+    Lamp->SetAttenuationRadius(1550.f);
+    Lamp->SetInnerConeAngle(18.f);
+    Lamp->SetOuterConeAngle(40.f);
+    Lamp->SetSourceRadius(12.f);
+    Lamp->SetSoftSourceRadius(16.f);
+    Lamp->SetSpecularScale(0.35f);
     Lamp->SetCastShadows(true);
-    Lamp->SetIndirectLightingIntensity(0.f);
+    Lamp->SetIndirectLightingIntensity(0.35f);
     Lamp->SetVisibility(false);
     Lamp->RegisterComponent();
     Flashlight = Lamp;
+    FlashlightIntensityScale = 1.f;
+
+    // Subtle dark-adaptation silhouette fill so nearby shapes remain faintly readable even with the flashlight off.
+    UPointLightComponent* Ambient = NewObject<UPointLightComponent>(&Character, TEXT("NightAmbientFill"));
+    Ambient->SetupAttachment(&Camera);
+    Ambient->SetRelativeLocation(FVector(12.f, 0.f, 0.f));
+    Ambient->SetMobility(EComponentMobility::Movable);
+    Ambient->bUseInverseSquaredFalloff = false;
+    Ambient->SetLightFalloffExponent(1.6f);
+    Ambient->SetIntensityUnits(ELightUnits::Unitless);
+    Ambient->SetIntensity(NightAmbientBaseIntensity);
+    Ambient->SetLightColor(FLinearColor(.55f, .66f, .85f));
+    Ambient->SetAttenuationRadius(620.f);
+    Ambient->SetSpecularScale(0.04f);
+    Ambient->SetCastShadows(false);
+    Ambient->SetIndirectLightingIntensity(0.f);
+    Ambient->RegisterComponent();
+    NightAmbientFill = Ambient;
+    NightAmbientAlpha = 1.f;
 }
 
 void UAirportDoorInput::Deinitialize()
@@ -522,6 +681,15 @@ void UAirportDoorInput::ReleasePawn()
     if (UCharacterMovementComponent* Movement = PlayerMovement.Get())
     {
         Movement->MaxWalkSpeed = OriginalWalkSpeed;
+        if (OriginalJumpZVelocity > 0.f)
+        {
+            Movement->JumpZVelocity = OriginalJumpZVelocity;
+            Movement->AirControl = OriginalAirControl;
+        }
+    }
+    if (UCameraComponent* Camera = PlayerCamera.Get())
+    {
+        Camera->SetRelativeLocation(BaseCameraRelativeLocation);
     }
     if (USpotLightComponent* Lamp = Flashlight.Get())
     {
@@ -530,6 +698,10 @@ void UAirportDoorInput::ReleasePawn()
     if (UPointLightComponent* Fill = FlashlightFill.Get())
     {
         Fill->DestroyComponent();
+    }
+    if (UPointLightComponent* Ambient = NightAmbientFill.Get())
+    {
+        Ambient->DestroyComponent();
     }
     if (UStaticMeshComponent* View = FlashlightView.Get())
     {
@@ -541,13 +713,22 @@ void UAirportDoorInput::ReleasePawn()
     }
     Flashlight.Reset();
     FlashlightFill.Reset();
+    NightAmbientFill.Reset();
     FlashlightView.Reset();
     FlashlightLens.Reset();
     FlashlightStatus.Reset();
     bFlashlightOn = false;
+    FlashlightIntensityScale = 1.f;
+    NightAmbientAlpha = 0.f;
     ReplacedFirstPersonMesh.Reset();
     PlayerMovement.Reset();
+    PlayerCamera.Reset();
+    BaseCameraRelativeLocation = FVector::ZeroVector;
+    bHasLastPawnZ = false;
+    CameraSmoothZOffset = 0.f;
     OriginalWalkSpeed = 0.f;
+    OriginalJumpZVelocity = 0.f;
+    OriginalAirControl = 0.f;
     LastPawn.Reset();
     FlashlightStepPhase = 0.f;
     FlashlightStride = 0.f;
@@ -990,7 +1171,10 @@ void UAirportDoorInput::EnterHiding(ACharacter& Character, const FHidePosition& 
     HideReturn = Origin;
     PreviousFacing = Controller->GetControlRotation();
     PreviousPawnRotation = Character.GetActorQuat();
-    PreviousCameraOffset = Camera->GetRelativeLocation();
+    CameraSmoothZOffset = 0.f;
+    bHasLastPawnZ = false;
+    Camera->SetRelativeLocation(BaseCameraRelativeLocation);
+    PreviousCameraOffset = BaseCameraRelativeLocation;
     Movement->StopMovementImmediately();
     Movement->DisableMovement();
     Character.SetActorEnableCollision(false);
@@ -1055,6 +1239,8 @@ void UAirportDoorInput::LeaveHiding(bool bForce)
         if (!bForce && GetWorld()->OverlapBlockingTestByChannel(HideReturn, FQuat::Identity, ECC_Pawn,
             FCollisionShape::MakeCapsule(Capsule->GetScaledCapsuleRadius(), Capsule->GetScaledCapsuleHalfHeight() - 1), Query)) return;
         Character->SetActorLocationAndRotation(HideReturn, PreviousPawnRotation, false, nullptr, ETeleportType::TeleportPhysics);
+        CameraSmoothZOffset = 0.f;
+        bHasLastPawnZ = false;
         if (auto* Camera = Character->FindComponentByClass<UCameraComponent>())
             Camera->SetRelativeLocation(PreviousCameraOffset);
         Character->SetActorEnableCollision(true);
@@ -1084,10 +1270,14 @@ bool UAirportDoorInput::CanReadOrder() const
     Controller->GetPlayerViewPoint(Eye, View);
     const FVector Target = OrderSheet->GetComponentLocation();
     const FVector Offset = Target - Eye;
-    if (Offset.SizeSquared() > FMath::Square(220.f) ||
-        FVector::DotProduct(Offset.GetSafeNormal(), View.Vector()) < .95) return false;
+    if (Offset.SizeSquared() > FMath::Square(260.f) ||
+        FVector::DotProduct(Offset.GetSafeNormal(), View.Vector()) < .90) return false;
     FHitResult Hit;
     FCollisionQueryParams Query(NAME_None, false, Controller->GetPawn());
+    if (AActor* SheetOwner = OrderSheet->GetOwner())
+    {
+        Query.AddIgnoredActor(SheetOwner);
+    }
     return !GetWorld()->LineTraceSingleByChannel(Hit, Eye, Target, ECC_Visibility, Query);
 }
 
