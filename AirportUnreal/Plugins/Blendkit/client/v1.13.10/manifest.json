@@ -1,0 +1,127 @@
+{
+  "name": "bk_client",
+  "version": "1.13.10",
+  "binaries": [
+    {
+      "os": "windows",
+      "arch": "amd64",
+      "filename": "bk_client-windows-x86_64.exe",
+      "size": 9556088,
+      "sha256": "a3550a17fcacd9cec8d5823b0f8ee74d706d0c5a5b9b75c89ebc4a54e218ac7a"
+    },
+    {
+      "os": "windows",
+      "arch": "arm64",
+      "filename": "bk_client-windows-arm64.exe",
+      "size": 8718456,
+      "sha256": "fca341b43c6587085c13bff8eee458fbb81cb4af7ddf60c8a20ee3a0a6194fe0"
+    },
+    {
+      "os": "darwin",
+      "arch": "amd64",
+      "filename": "bk_client-macos-x86_64",
+      "size": 9323328,
+      "sha256": "dce065a481847d2605297ea4b4e9e9628de7ab54dd1bd4e3938323b61444c6c0"
+    },
+    {
+      "os": "darwin",
+      "arch": "arm64",
+      "filename": "bk_client-macos-arm64",
+      "size": 8600592,
+      "sha256": "cb70b3b6cc3e9e24ca708d4a8aa5ea38729d5dfd35ad540eb8d1e0db6e212522"
+    },
+    {
+      "os": "linux",
+      "arch": "amd64",
+      "filename": "bk_client-linux-x86_64",
+      "size": 11280647,
+      "sha256": "7accf00638f5a5842996e010939876125331e3aa37591a95efaa5200d5ca4980"
+    },
+    {
+      "os": "linux",
+      "arch": "arm64",
+      "filename": "bk_client-linux-arm64",
+      "size": 10486023,
+      "sha256": "b281db67ee3f7418bb1ac26d63a1e38bd3abca9b3832eaf294b3867ded4ba58c"
+    },
+    {
+      "os": "windows",
+      "arch": "amd64",
+      "filename": "bk_client-windows7-x86_64.exe",
+      "size": 7484024,
+      "sha256": "8cc23ec8a9c33899def338b152f8a9522f52981b47eff9caf8c64fe6d3951746"
+    }
+  ],
+  "tools": [
+    {
+      "id": "export_glb",
+      "name": "Export glTF/GLB",
+      "description": "Re-exports the active scene to a self-contained .glb file. Enables the bundled glTF add-on if needed.",
+      "software": "blender",
+      "params": [
+        {
+          "name": "output_path",
+          "type": "string",
+          "required": true,
+          "description": "Destination .glb path."
+        },
+        {
+          "name": "yup",
+          "type": "boolean",
+          "default": true,
+          "description": "Export using +Y up (glTF convention)."
+        },
+        {
+          "name": "draco",
+          "type": "boolean",
+          "default": false,
+          "description": "Apply Draco mesh compression."
+        },
+        {
+          "name": "export_apply",
+          "type": "boolean",
+          "default": true,
+          "description": "Apply modifiers before exporting."
+        }
+      ]
+    },
+    {
+      "id": "export_usd",
+      "name": "Export USD",
+      "description": "Opens a downloaded Blendkit .blend, unpacks its packed textures, flattens shader node groups and exports a self-contained UsdPreviewSurface .usd file. Optionally also emits standalone MaterialX (.mtlx) materials plus a name-keyed mapping JSON alongside the .usd.",
+      "software": "blender",
+      "params": [
+        {
+          "name": "blend_path",
+          "type": "string",
+          "required": true,
+          "description": "Input .blend file to open."
+        },
+        {
+          "name": "out_usd",
+          "type": "string",
+          "required": true,
+          "description": "Destination .usd path."
+        },
+        {
+          "name": "max_resolution",
+          "type": "string",
+          "default": "ORIGINAL",
+          "description": "Texture resolution cap: 512/1024/2048/4096/8192/ORIGINAL. Picks the textures subfolder suffix."
+        },
+        {
+          "name": "export_mtlx",
+          "type": "bool",
+          "default": true,
+          "description": "Also export one standalone .mtlx per material into <stem>_mtlx/ and write <stem>.materials.json mapping material names to their .mtlx files (for high-fidelity material binding in Maya/USD). Requires the MaterialX Python module bundled with Blender 4.1+; skipped gracefully if unavailable."
+        },
+        {
+          "name": "normal_map_target",
+          "type": "string",
+          "default": "preserve",
+          "description": "Normal-map handling: preserve for standard MaterialX, directx for encoded green-channel conversion, or unreal for Unreal's signed normal sampling and explicit normal/bump blending. USD records convention metadata and native Preview Surface scale/bias decoding."
+        }
+      ]
+    }
+  ]
+}

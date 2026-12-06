@@ -1,5 +1,7 @@
 
 #include "AirportIntroTruck.h"
+#include "AirportDoor.h"
+#include "Materials/MaterialInterface.h"
 
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
@@ -486,6 +488,8 @@ bool AAirportIntroTruck::FindExit(FVector& Exit) const
         Capsule->GetScaledCapsuleRadius(), Capsule->GetScaledCapsuleHalfHeight());
 
     const FVector EntranceSpots[] = {
+        GetActorTransform().TransformPosition(FVector(160, 252, 0)),
+        GetActorTransform().TransformPosition(FVector(200, 248, 0)),
         AirportIntro::FallbackExit,
         AirportIntro::FallbackExit + FVector(-90, 0, 0),
         AirportIntro::FallbackExit + FVector(-60, 85, 0)
@@ -543,7 +547,26 @@ bool AAirportIntroTruck::ExitTruck()
     Character->SetActorHiddenInGame(false);
     Character->SetActorEnableCollision(true);
     Player->Possess(Character);
-    Player->SetControlRotation(Facing);
+    // The clipboard is mounted on the passenger side of the parked vehicle.
+    UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+    auto Plate = [&](FVector Position, FVector Size, const TCHAR* MaterialName)
+    {
+        auto* Mesh = NewObject<UStaticMeshComponent>(this);
+        Mesh->SetupAttachment(Chassis);
+        Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Mesh->SetStaticMesh(Cube);
+        Mesh->SetRelativeLocation(Position);
+        Mesh->SetRelativeScale3D(Size / 100.f);
+        Mesh->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, MaterialName));
+        Mesh->RegisterComponent();
+        return Mesh;
+    };
+    const TCHAR* Metal = TEXT("/Game/Airport/Current/BaggageSorting/Instances/MI_BS_PlatedMetal");
+    Plate(FVector(160,126,6), FVector(37,4,48), Metal);
+    auto* Sheet = Plate(FVector(160,128.5,6), FVector(32,0.7,42), TEXT("/Game/Airport/Current/BaggageSorting/Instances/MI_BS_PaperTag"));
+    Plate(FVector(160,129.2,25), FVector(13,1.3,3), Metal);
+    GetWorld()->GetSubsystem<UAirportDoorInput>()->RegisterOrderSheet(Sheet);
+    Player->SetControlRotation((Sheet->GetComponentLocation()-Character->GetPawnViewLocation()).Rotation());
     if (bAutomaticArrival)
     {
         if (APlayerCameraManager* Camera = Player->PlayerCameraManager)
@@ -598,7 +621,8 @@ void AAirportIntroTruck::ShowPrompt()
         .Padding(FMargin(0, 0, 0, 32))
         [
             SNew(SBorder)
-            .BorderBackgroundColor(FLinearColor(.035f, .055f, .060f, .89f))
+            .BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+            .BorderBackgroundColor(FLinearColor(.012f,.018f,.019f))
             .Padding(FMargin(18, 9))
             [
                 SNew(SVerticalBox)
@@ -610,8 +634,8 @@ void AAirportIntroTruck::ShowPrompt()
                 ]
                 + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 4, 0, 0)
                 [
-                    SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Regular", 11))
-                        .ColorAndOpacity(FLinearColor(.71f, .78f, .79f))
+                    SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Regular", 14))
+                        .ColorAndOpacity(FLinearColor(.91f,.70f,.43f))
                         .Text(TAttribute<FText>::Create(TAttribute<FText>::FGetter::CreateUObject(this, &AAirportIntroTruck::ControlsPrompt)))
                 ]
             ]
@@ -635,3 +659,4 @@ void AAirportIntroTruck::EndPlay(const EEndPlayReason::Type EndPlayReason)
 }
 
 #undef LOCTEXT_NAMESPACE
+

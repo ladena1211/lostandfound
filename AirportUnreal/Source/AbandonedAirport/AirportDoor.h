@@ -5,6 +5,8 @@
 #include "Subsystems/WorldSubsystem.h"
 #include "AirportDoor.generated.h"
 
+class AStaticMeshActor;
+class UCameraComponent;
 class UBoxComponent;
 class UInputComponent;
 class SWidget;
@@ -46,6 +48,7 @@ struct FAirportDoorLeaf
 
     TArray<FTransform> RestTransforms;
 
+    float SwingSign = 1.f;
     FTransform Motion(float Alpha) const;
 };
 
@@ -73,7 +76,8 @@ public:
     FVector InteriorArrival = FVector::ZeroVector;
 
     bool IsExteriorSide(const FVector& Position) const;
-    void Toggle();
+    bool IsOpening() const { return bOpening; }
+    void Toggle(const FVector& Eye, const FVector& Aim);
     float AimDistance(const FVector& Start, const FVector& Direction, float Range) const;
 
 protected:
@@ -100,15 +104,83 @@ public:
     virtual void Deinitialize() override;
     virtual bool DoesSupportWorldType(EWorldType::Type WorldType) const override;
 
-    void RegisterEntrance(AAirportDoor* Door);
-    void UnregisterEntrance(AAirportDoor* Door);
+    void RegisterDoor(AAirportDoor* Door);
+    void UnregisterDoor(AAirportDoor* Door);
 
 private:
     void Interact();
+    bool CanReadOrder() const;
+    void AddControlHints();
+    TSharedPtr<SWidget> ControlHints;
+    void ToggleInventory();
+    void CloseInventory();
+    bool bPreviousInventoryCursor = false;
+    TSharedPtr<SWidget> InventoryPanel;
+    TWeakObjectPtr<class UStaticMeshComponent> OrderSheet;
+    bool bOrderTaken = false;
+    enum class ERecoveryState : uint8 { Missing, Held, Delivered };
+    struct FRecoveryItem
+    {
+        FString Name, Clue;
+        TWeakObjectPtr<AStaticMeshActor> Actor;
+        TWeakObjectPtr<AAirportDoor> Container;
+        ERecoveryState State = ERecoveryState::Missing;
+    };
+    TArray<FRecoveryItem> RecoveryItems;
+    bool bInspected = false, bPurified = false, bDeparted = false;
+    int32 ToolSlot = 0;
+    TWeakObjectPtr<UStaticMeshComponent> FieldView;
+    TWeakObjectPtr<UStaticMeshComponent> DetectorNeedle;
+    TWeakObjectPtr<class UPointLightComponent> FieldLamp;
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<class UStaticMesh>> FieldMeshes;
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<class USoundBase>> FieldSounds;
+    float FieldPulse = 0.f;
+    float FieldDraw = 0.f;
+    float DetectorNeedleYaw = -76.f;
+    float UpdateDetectorNeedle(float DeltaSeconds);
+    void CreateFieldTools(ACharacter& Character, UCameraComponent& Camera);
+    void SwitchFieldTool(int32 Slot);
+    void PlayFieldAction(int32 SoundIndex, FLinearColor Color);
+    void StartRecovery();
+    int32 AimedRecovery() const;
+    bool AtTrunk() const;
+    FString RecoveryPrompt() const;
+    FString RecoveryLine(int32 Index) const;
+    void InspectRecovery();
+    void SelectDetector();
+    void SelectPurifier();
+    void UseRecovery(int32 Index);
+public:
+    void RegisterOrderSheet(UStaticMeshComponent* Sheet) { OrderSheet = Sheet; }
+private:
+    struct FHidePosition
+    {
+        FVector Viewpoint;
+        FVector Outward;
+        bool bLocker;
+    };
+    TOptional<FHidePosition> FindHidePosition(class ACharacter& Character, const FVector& Eye, const FVector& Aim);
+    void EnterHiding(class ACharacter& Character, const FHidePosition& Position);
+    void LeaveHiding(bool bForce);
+    void CacheHideFurniture();
+    TArray<TWeakObjectPtr<UStaticMeshComponent>> HideFurniture;
+    bool bFurnitureCached = false;
+    bool bHiding = false;
+    FVector HideReturn, PreviousCameraOffset;
+    FRotator PreviousFacing;
+    FQuat PreviousPawnRotation;
+    TSharedPtr<SWidget> LockerMask;
+    UPROPERTY(Transient)
+    TObjectPtr<class UTexture2D> LockerDoorTexture;
+    TWeakObjectPtr<class USpotLightComponent> LockerViewFill;
     void ToggleFlashlight();
+    void UpdateFlashlightVisibility();
     AAirportDoor* FindAimedDoor(const FVector& Start, const FVector& Direction, const APawn* Pawn) const;
     void TickEntrance(APlayerController& Player, APawn* Pawn, float DeltaSeconds);
-    void SetEntrancePrompt(bool bVisible, bool bEntering = true);
+    void SetInteractionPrompt(const TCHAR* Label = nullptr);
+    float PromptCooldown = 0.f;
     void CancelEntrance();
     void CreateHeldFlashlight(class ACharacter& Character, class UCameraComponent& Camera);
     void ReleasePawn();
@@ -120,13 +192,14 @@ private:
     TWeakObjectPtr<class UPointLightComponent> FlashlightFill;
     TWeakObjectPtr<class UMaterialInstanceDynamic> FlashlightLens;
     TWeakObjectPtr<class UMaterialInstanceDynamic> FlashlightStatus;
+    bool bFlashlightOn = false;
     TWeakObjectPtr<class USkeletalMeshComponent> ReplacedFirstPersonMesh;
     TWeakObjectPtr<class UCharacterMovementComponent> PlayerMovement;
     TWeakObjectPtr<APawn> LastPawn;
     float OriginalWalkSpeed = 0.f;
     float FlashlightStepPhase = 0.f;
     float FlashlightStride = 0.f;
-    TArray<TWeakObjectPtr<AAirportDoor>> EntranceDoors;
+    TArray<TWeakObjectPtr<AAirportDoor>> InteractionDoors;
     TWeakObjectPtr<AAirportDoor> HeldEntrance;
     FVector EntranceDestination = FVector::ZeroVector;
     FRotator EntranceFacing = FRotator::ZeroRotator;
@@ -136,6 +209,9 @@ private:
     bool bEntranceArrived = false;
     TSharedPtr<SWidget> EntrancePrompt;
     TSharedPtr<STextBlock> EntrancePromptText;
+    TSharedPtr<STextBlock> PromptKeyText;
+    TSharedPtr<class SBorder> PromptKeyCap;
+    FString LastPromptLabel;
     TSharedPtr<SProgressBar> EntranceProgress;
     UPROPERTY(Transient)
     TObjectPtr<UInputComponent> Input;

@@ -4,11 +4,7 @@
   "Category": "Games",
   "Description": "Abandoned Airport – Blender map",
   "Modules": [
-    {
-      "Name": "AbandonedAirport",
-      "Type": "Runtime",
-      "LoadingPhase": "Default"
-    }
+    { "Name": "AbandonedAirport", "Type": "Runtime", "LoadingPhase": "Default" }
   ],
   "Plugins": [
     {
@@ -32,11 +28,14 @@
       "Enabled": false
     },
     {
+      "Name": "Blendkit",
+      "Enabled": true,
+      "TargetAllowList": ["Editor"]
+    },
+    {
       "Name": "USDImporter",
       "Enabled": true,
-      "TargetAllowList": [
-        "Editor"
-      ]
+      "TargetAllowList": ["Editor"]
     },
     {
       "Name": "FunplayMCP",

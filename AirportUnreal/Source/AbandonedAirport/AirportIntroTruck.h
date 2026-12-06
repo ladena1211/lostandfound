@@ -112,3 +112,4 @@ private:
     bool bObstructed = false;
     bool bCanStepOut = false;
 };
+
