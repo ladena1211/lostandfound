@@ -86,6 +86,9 @@ public:
 	void EndGame(bool bPlayerWon, const FText& Message);
 
 	UFUNCTION(BlueprintCallable, Category = "Lost and Found|Hazards")
+	void StartHazards();
+
+	UFUNCTION(BlueprintCallable, Category = "Lost and Found|Hazards")
 	void RegisterCursedItem(AActor* ItemActor);
 
 	UFUNCTION(BlueprintCallable, Category = "Lost and Found|Hazards")
@@ -102,6 +105,7 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 private:
 	void ScheduleClockEvent(float MinDelay, float MaxDelay);
@@ -125,4 +129,6 @@ private:
 	FTimerHandle PoltergeistScheduleTimer;
 	FTimerHandle PoltergeistFailureTimer;
 	FTimerHandle GhostScheduleTimer;
+	FTimerHandle IntroFallbackTimer;
+	bool bHazardsStarted = false;
 };

@@ -73,6 +73,12 @@ void ALostAndFoundGhostHazard::HandleOverlap(UPrimitiveComponent* OverlappedComp
 		return;
 	}
 
+	// Respect hiding states from the airport locker/desk hiding system.
+	if (OtherActor->ActorHasTag(TEXT("HiddenInLocker")) || OtherActor->ActorHasTag(TEXT("HiddenUnderDesk")))
+	{
+		return;
+	}
+
 	if (ALostAndFoundGameState* GameState = GetWorld()->GetGameState<ALostAndFoundGameState>())
 	{
 		GameState->ReportPlayerDeath(NSLOCTEXT("LostAndFound", "GhostTouchedPlayer", "귀신에게 붙잡혔습니다."));

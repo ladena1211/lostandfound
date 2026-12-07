@@ -1,6 +1,7 @@
 
 #include "AirportIntroTruck.h"
 #include "AirportDoor.h"
+#include "MainSystem/LostAndFoundGameState.h"
 #include "Materials/MaterialInterface.h"
 
 #include "Camera/CameraComponent.h"
@@ -11,8 +12,11 @@
 #include "Components/SplineComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/AssetManager.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StreamableManager.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -159,6 +163,23 @@ void AAirportIntroTruck::BeginPlay()
     }
     SetActorLocationAndRotation(FVector(Start.X, Start.Y, Ground + AirportIntro::ChassisHeight),
         Route->GetRotationAtDistanceAlongSpline(0, ESplineCoordinateSpace::World), false, nullptr, ETeleportType::TeleportPhysics);
+
+    TArray<FSoftObjectPath> ClipboardAssets = {
+        FSoftObjectPath(TEXT("/Engine/BasicShapes/Cube.Cube")),
+        FSoftObjectPath(TEXT("/Game/Airport/Current/BaggageSorting/Instances/MI_BS_PlatedMetal.MI_BS_PlatedMetal")),
+        FSoftObjectPath(TEXT("/Game/Airport/Current/BaggageSorting/Instances/MI_BS_PaperTag.MI_BS_PaperTag"))
+    };
+    TWeakObjectPtr<AAirportIntroTruck> WeakThis(this);
+    ClipboardPreloadHandle = UAssetManager::GetStreamableManager().RequestAsyncLoad(
+        ClipboardAssets,
+        FStreamableDelegate::CreateLambda([WeakThis]()
+        {
+            AAirportIntroTruck* Self = WeakThis.Get();
+            if (!Self) return;
+            Self->PreloadedCubeMesh = Cast<UStaticMesh>(FSoftObjectPath(TEXT("/Engine/BasicShapes/Cube.Cube")).ResolveObject());
+            Self->PreloadedMetalMat = Cast<UMaterialInterface>(FSoftObjectPath(TEXT("/Game/Airport/Current/BaggageSorting/Instances/MI_BS_PlatedMetal.MI_BS_PlatedMetal")).ResolveObject());
+            Self->PreloadedPaperMat = Cast<UMaterialInterface>(FSoftObjectPath(TEXT("/Game/Airport/Current/BaggageSorting/Instances/MI_BS_PaperTag.MI_BS_PaperTag")).ResolveObject());
+        }));
 }
 
 void AAirportIntroTruck::Tick(float DeltaSeconds)
@@ -201,7 +222,7 @@ void AAirportIntroTruck::Tick(float DeltaSeconds)
         SetDriveInput(Drive, Steering, bBrake);
         bWasEmpty = Drive == 0 && Steering == 0 && !bBrake;
     }
-    const float Duration = FMath::Min(DeltaSeconds, .5f);
+    const float Duration = FMath::Min(DeltaSeconds, .1f);
     DriveTime += Duration;
     for (float TimeLeft = Duration; TimeLeft > UE_KINDA_SMALL_NUMBER;)
     {
@@ -449,9 +470,12 @@ void AAirportIntroTruck::UpdateArrival(float DeltaSeconds)
     ArrivalTime += DeltaSeconds;
     if (PreviousTime < ArrivalHold && ArrivalTime >= ArrivalHold)
     {
-        if (APlayerCameraManager* Camera = Driver->PlayerCameraManager)
+        if (APlayerController* DriverController = Driver.Get())
         {
-            Camera->StartCameraFade(0.f, 1.f, ArrivalFade, FLinearColor::Black, false, true);
+            if (APlayerCameraManager* Camera = DriverController->PlayerCameraManager)
+            {
+                Camera->StartCameraFade(0.f, 1.f, ArrivalFade, FLinearColor::Black, false, true);
+            }
         }
         UE_LOG(LogTemp, Display, TEXT("Airport intro: %s after %.1f s (%.0f/%.0f cm)"),
             bParked ? TEXT("parked at terminal") : TEXT("recovering to entrance"),
@@ -580,8 +604,13 @@ bool AAirportIntroTruck::ExitTruck()
     Character->SetActorEnableCollision(true);
     Player->Possess(Character);
     // The clipboard is mounted on the passenger side of the parked vehicle.
-    UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
-    auto Plate = [&](FVector Position, FVector Size, const TCHAR* MaterialName)
+    UStaticMesh* Cube = PreloadedCubeMesh ? PreloadedCubeMesh.Get()
+        : LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+    UMaterialInterface* MetalMat = PreloadedMetalMat ? PreloadedMetalMat.Get()
+        : LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Airport/Current/BaggageSorting/Instances/MI_BS_PlatedMetal"));
+    UMaterialInterface* PaperMat = PreloadedPaperMat ? PreloadedPaperMat.Get()
+        : LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Airport/Current/BaggageSorting/Instances/MI_BS_PaperTag"));
+    auto Plate = [&](FVector Position, FVector Size, UMaterialInterface* Material)
     {
         auto* Mesh = NewObject<UStaticMeshComponent>(this);
         Mesh->SetupAttachment(Chassis);
@@ -589,16 +618,24 @@ bool AAirportIntroTruck::ExitTruck()
         Mesh->SetStaticMesh(Cube);
         Mesh->SetRelativeLocation(Position);
         Mesh->SetRelativeScale3D(Size / 100.f);
-        Mesh->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, MaterialName));
+        if (Material)
+        {
+            Mesh->SetMaterial(0, Material);
+        }
         Mesh->RegisterComponent();
         return Mesh;
     };
-    const TCHAR* Metal = TEXT("/Game/Airport/Current/BaggageSorting/Instances/MI_BS_PlatedMetal");
-    Plate(FVector(160,126,6), FVector(37,4,48), Metal);
-    auto* Sheet = Plate(FVector(160,128.5,6), FVector(32,0.7,42), TEXT("/Game/Airport/Current/BaggageSorting/Instances/MI_BS_PaperTag"));
-    Plate(FVector(160,129.2,25), FVector(13,1.3,3), Metal);
-    GetWorld()->GetSubsystem<UAirportDoorInput>()->RegisterOrderSheet(Sheet);
-    Player->SetControlRotation((Sheet->GetComponentLocation()-Character->GetPawnViewLocation()).Rotation());
+    Plate(FVector(160,126,6), FVector(37,4,48), MetalMat);
+    auto* Sheet = Plate(FVector(160,128.5,6), FVector(32,0.7,42), PaperMat);
+    Plate(FVector(160,129.2,25), FVector(13,1.3,3), MetalMat);
+    if (UAirportDoorInput* DoorInput = GetWorld()->GetSubsystem<UAirportDoorInput>())
+    {
+        DoorInput->RegisterOrderSheet(Sheet);
+    }
+    if (Sheet)
+    {
+        Player->SetControlRotation((Sheet->GetComponentLocation()-Character->GetPawnViewLocation()).Rotation());
+    }
     if (bAutomaticArrival)
     {
         if (APlayerCameraManager* Camera = Player->PlayerCameraManager)
@@ -614,6 +651,10 @@ bool AAirportIntroTruck::ExitTruck()
         Lamp->SetVisibility(false);
     }
     HidePrompt();
+    if (ALostAndFoundGameState* LOFGameState = GetWorld()->GetGameState<ALostAndFoundGameState>())
+    {
+        LOFGameState->StartHazards();
+    }
     return true;
 }
 
@@ -696,6 +737,19 @@ void AAirportIntroTruck::HidePrompt()
 
 void AAirportIntroTruck::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+    if (ClipboardPreloadHandle.IsValid())
+    {
+        ClipboardPreloadHandle->ReleaseHandle();
+        ClipboardPreloadHandle.Reset();
+    }
+    if (bHasStarted && !bHasExited)
+    {
+        if (ACharacter* Character = WalkingCharacter.Get())
+        {
+            Character->SetActorHiddenInGame(false);
+            Character->SetActorEnableCollision(true);
+        }
+    }
     HidePrompt();
     Super::EndPlay(EndPlayReason);
 }

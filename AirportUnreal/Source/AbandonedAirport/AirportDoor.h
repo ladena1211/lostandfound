@@ -9,9 +9,14 @@ class AStaticMeshActor;
 class UCameraComponent;
 class UBoxComponent;
 class UInputComponent;
+class UStaticMesh;
+class USoundBase;
+class UTexture2D;
 class SWidget;
 class STextBlock;
 class SProgressBar;
+struct FSlateBrush;
+struct FStreamableHandle;
 
 USTRUCT(BlueprintType)
 struct FAirportDoorLeaf
@@ -115,8 +120,19 @@ private:
     TSharedPtr<SWidget> ControlHints;
     void ToggleInventory();
     void CloseInventory();
+    void BeginPreloadAssets();
+    const FSlateBrush* GetLedgerBrush(const FString& Key);
     bool bPreviousInventoryCursor = false;
     TSharedPtr<SWidget> InventoryPanel;
+    TSharedPtr<FStreamableHandle> PreloadHandle;
+    bool bPreloadStarted = false;
+    UPROPERTY(Transient)
+    TMap<FString, TObjectPtr<UTexture2D>> CachedLedgerTextures;
+    TMap<FString, TSharedPtr<FSlateBrush>> CachedLedgerBrushes;
+    UPROPERTY(Transient)
+    TMap<FString, TObjectPtr<UStaticMesh>> CachedOrderMeshes;
+    UPROPERTY(Transient)
+    TObjectPtr<USoundBase> CachedLatchSound;
     TWeakObjectPtr<class UStaticMeshComponent> OrderSheet;
     bool bOrderTaken = false;
     enum class ERecoveryState : uint8 { Missing, Held, Delivered };
@@ -182,6 +198,9 @@ private:
     void StopJump();
     void UpdateCameraStairSmoothing(ACharacter& Character, float DeltaSeconds);
     void UpdateFlashlightAndAmbient(ACharacter& Character, float DeltaSeconds);
+    AActor* FindAimedMainSystemInteractable(const FVector& Start, const FVector& Direction, const APawn* Pawn) const;
+    UFUNCTION()
+    void HandleMainSystemGameEnded(bool bPlayerWon, const FText& Message);
     AAirportDoor* FindAimedDoor(const FVector& Start, const FVector& Direction, const APawn* Pawn) const;
     void TickEntrance(APlayerController& Player, APawn* Pawn, float DeltaSeconds);
     void SetInteractionPrompt(const TCHAR* Label = nullptr);
@@ -199,6 +218,11 @@ private:
     TWeakObjectPtr<class UMaterialInstanceDynamic> FlashlightLens;
     TWeakObjectPtr<class UMaterialInstanceDynamic> FlashlightStatus;
     bool bFlashlightOn = false;
+    bool bUsingMainSystemCharacter = false;
+    bool bBoundMainSystemGameState = false;
+    bool bMainSystemGameEnded = false;
+    float FlashlightSweepCooldown = 0.f;
+    float FlashlightTargetScale = 1.f;
     float FlashlightIntensityScale = 1.f;
     float NightAmbientAlpha = 0.f;
     TWeakObjectPtr<class USkeletalMeshComponent> ReplacedFirstPersonMesh;

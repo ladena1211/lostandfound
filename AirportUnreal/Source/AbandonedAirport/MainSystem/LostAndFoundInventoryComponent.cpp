@@ -30,7 +30,9 @@ bool ULostAndFoundInventoryComponent::CanAddItem(ULostAndFoundItemDefinition* It
 	{
 		for (const FLOFInventorySlot& Slot : Slots)
 		{
-			if (!Slot.IsEmpty() && Slot.ItemDefinition->ItemId == ItemDefinition->ItemId)
+			const bool bSameItem = !Slot.IsEmpty() && (Slot.ItemDefinition == ItemDefinition
+				|| (!ItemDefinition->ItemId.IsNone() && Slot.ItemDefinition->ItemId == ItemDefinition->ItemId));
+			if (bSameItem)
 			{
 				Remaining -= FMath::Max(0, MaxStackSize - Slot.Quantity);
 				if (Remaining <= 0)
@@ -70,9 +72,16 @@ bool ULostAndFoundInventoryComponent::TryAddItem(ULostAndFoundItemDefinition* It
 	{
 		for (FLOFInventorySlot& Slot : Slots)
 		{
-			if (!Slot.IsEmpty() && Slot.ItemDefinition->ItemId == ItemDefinition->ItemId)
+			const bool bSameItem = !Slot.IsEmpty() && (Slot.ItemDefinition == ItemDefinition
+				|| (!ItemDefinition->ItemId.IsNone() && Slot.ItemDefinition->ItemId == ItemDefinition->ItemId));
+			if (bSameItem)
 			{
-				const int32 Added = FMath::Min(Remaining, MaxStackSize - Slot.Quantity);
+				const int32 Space = FMath::Max(0, MaxStackSize - Slot.Quantity);
+				if (Space <= 0)
+				{
+					continue;
+				}
+				const int32 Added = FMath::Min(Remaining, Space);
 				Slot.Quantity += Added;
 				Remaining -= Added;
 				if (Remaining <= 0)

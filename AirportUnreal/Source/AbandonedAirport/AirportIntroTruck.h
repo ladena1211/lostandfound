@@ -12,8 +12,11 @@ class UCameraComponent;
 class UPrimitiveComponent;
 class USplineComponent;
 class USpotLightComponent;
+class UStaticMesh;
 class UStaticMeshComponent;
+class UMaterialInterface;
 class SWidget;
+struct FStreamableHandle;
 
 UCLASS()
 class ABANDONEDAIRPORT_API AAirportIntroTruck : public APawn
@@ -87,6 +90,17 @@ private:
 
     UPROPERTY()
     TArray<TObjectPtr<USpotLightComponent>> Headlights;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UStaticMesh> PreloadedCubeMesh;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UMaterialInterface> PreloadedMetalMat;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UMaterialInterface> PreloadedPaperMat;
+
+    TSharedPtr<FStreamableHandle> ClipboardPreloadHandle;
 
     TWeakObjectPtr<ACharacter> WalkingCharacter;
     TWeakObjectPtr<APlayerController> Driver;

@@ -1,9 +1,14 @@
 #include "AirportDoor.h"
+#include "AirportMainMenu.h"
+#include "MainSystem/LostAndFoundGameState.h"
+#include "MainSystem/LostAndFoundInteractable.h"
+#include "MainSystem/LostAndFoundPlayerCharacter.h"
 #include "Widgets/Layout/SConstraintCanvas.h"
 #include "Widgets/Layout/SScaleBox.h"
 #include "Widgets/Input/SButton.h"
-#include "ImageUtils.h"
-#include "Brushes/SlateDynamicImageBrush.h"
+#include "Engine/AssetManager.h"
+#include "Engine/StreamableManager.h"
+#include "Styling/SlateBrush.h"
 
 #include "Engine/StaticMeshActor.h"
 #include "Engine/StaticMesh.h"
@@ -64,6 +69,13 @@ constexpr float DoorInteractionRange = 245.f;
 constexpr float EntranceHoldDuration = .62f;
 constexpr float EntranceFadeOut = .22f;
 constexpr float EntranceFadeIn = .29f;
+
+const TSharedRef<const FCompositeFont>& GetSharedAirportMenuFont()
+{
+    static const TSharedRef<const FCompositeFont> Font = MakeShared<FCompositeFont>(NAME_None,
+        FPaths::ProjectContentDir() / TEXT("AirportMenuUI/MenuSans.ttf"), EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
+    return Font;
+}
 }
 
 FTransform FAirportDoorLeaf::Motion(float Alpha) const
@@ -91,7 +103,10 @@ void AAirportDoor::BeginPlay()
             {
                 continue;
             }
-            Piece->GetRootComponent()->SetMobility(EComponentMobility::Movable);
+            if (USceneComponent* Root = Piece->GetRootComponent())
+            {
+                Root->SetMobility(EComponentMobility::Movable);
+            }
             Piece->SetActorEnableCollision(false);
         }
         Leaf.Barrier = NewObject<UBoxComponent>(this);
@@ -178,13 +193,16 @@ void AAirportDoor::ApplyMotion(float Alpha)
         const FTransform Motion = Leaf.Motion(Alpha);
         for (int32 Index = 0; Index < Leaf.Pieces.Num(); ++Index)
         {
-            if (IsValid(Leaf.Pieces[Index]))
+            if (IsValid(Leaf.Pieces[Index]) && Leaf.RestTransforms.IsValidIndex(Index))
             {
                 Leaf.Pieces[Index]->SetActorTransform(Leaf.RestTransforms[Index] * Motion, false, nullptr, ETeleportType::TeleportPhysics);
             }
         }
-        Leaf.Barrier->SetCollisionResponseToChannel(ECC_Pawn, bBlockPawn ? ECR_Block : ECR_Ignore);
-        Leaf.Barrier->SetWorldLocationAndRotation(Motion.TransformPosition(Leaf.BoxCenter), Motion.GetRotation());
+        if (Leaf.Barrier)
+        {
+            Leaf.Barrier->SetCollisionResponseToChannel(ECC_Pawn, bBlockPawn ? ECR_Block : ECR_Ignore);
+            Leaf.Barrier->SetWorldLocationAndRotation(Motion.TransformPosition(Leaf.BoxCenter), Motion.GetRotation());
+        }
     }
 }
 
@@ -201,29 +219,35 @@ void AAirportDoor::Tick(float DeltaSeconds)
         }
         return;
     }
-    const float Target = bOpening ? 1 : 0;
+    const float Target = bOpening ? 1.f : 0.f;
     float Remaining = FMath::Min(DeltaSeconds * 1.25f, 0.20f);
+    bool bReachedTarget = false;
     while (Remaining > UE_KINDA_SMALL_NUMBER)
     {
         const float Step = FMath::Min(Remaining, 0.025f);
-        const float Next = FMath::FInterpConstantTo(Progress, Target, Step, 1);
-        const float Alpha = FMath::SmoothStep(0.f, 1.f, Next);
-        Progress = Next;
-        if (Progress == Target)
+        Progress = FMath::FInterpConstantTo(Progress, Target, Step, 1.f);
+        if (FMath::IsNearlyEqual(Progress, Target))
         {
-            if (!bOpening && IsBlocked(0.f))
-            {
-                bWaitingForPawnClear = true;
-                ApplyMotion(Alpha);
-                return;
-            }
+            Progress = Target;
+            bReachedTarget = true;
+            break;
+        }
+        Remaining -= Step;
+    }
+    const float Alpha = FMath::SmoothStep(0.f, 1.f, Progress);
+    if (bReachedTarget)
+    {
+        if (!bOpening && IsBlocked(0.f))
+        {
+            bWaitingForPawnClear = true;
             ApplyMotion(Alpha);
-            SetActorTickEnabled(false);
             return;
         }
         ApplyMotion(Alpha);
-        Remaining -= Step;
+        SetActorTickEnabled(false);
+        return;
     }
+    ApplyMotion(Alpha);
 }
 
 float AAirportDoor::AimDistance(const FVector& Start, const FVector& Direction, float Range) const
@@ -262,7 +286,16 @@ TStatId UAirportDoorInput::GetStatId() const
 
 void UAirportDoorInput::Tick(float DeltaSeconds)
 {
-    APlayerController* LocalController = GetWorld()->GetFirstPlayerController();
+    UWorld* World = GetWorld();
+    if (!World || World->GetAuthGameMode<AAirportMenuMode>())
+    {
+        if (Input)
+        {
+            UnbindInput();
+        }
+        return;
+    }
+    APlayerController* LocalController = World->GetFirstPlayerController();
     if (!LocalController || !LocalController->IsLocalController())
     {
         if (Input)
@@ -271,6 +304,10 @@ void UAirportDoorInput::Tick(float DeltaSeconds)
         }
         return;
     }
+    if (!bPreloadStarted)
+    {
+        BeginPreloadAssets();
+    }
     if (Controller.Get() != LocalController)
     {
         UnbindInput();
@@ -278,14 +315,23 @@ void UAirportDoorInput::Tick(float DeltaSeconds)
         Input = NewObject<UInputComponent>(LocalController);
         Input->RegisterComponent();
         Input->BindKey(EKeys::F, IE_Pressed, this, &UAirportDoorInput::Interact);
-        Input->BindKey(EKeys::Q, IE_Pressed, this, &UAirportDoorInput::InspectRecovery);
-        Input->BindKey(EKeys::One, IE_Pressed, this, &UAirportDoorInput::SelectDetector);
-        Input->BindKey(EKeys::Two, IE_Pressed, this, &UAirportDoorInput::SelectPurifier);
-        Input->BindKey(EKeys::I, IE_Pressed, this, &UAirportDoorInput::ToggleInventory);
+        Input->BindKey(EKeys::Q, IE_Pressed, this, &UAirportDoorInput::InspectRecovery).bConsumeInput = false;
+        Input->BindKey(EKeys::One, IE_Pressed, this, &UAirportDoorInput::SelectDetector).bConsumeInput = false;
+        Input->BindKey(EKeys::Two, IE_Pressed, this, &UAirportDoorInput::SelectPurifier).bConsumeInput = false;
+        Input->BindKey(EKeys::I, IE_Pressed, this, &UAirportDoorInput::ToggleInventory).bConsumeInput = false;
         Input->BindKey(EKeys::T, IE_Pressed, this, &UAirportDoorInput::ToggleFlashlight);
         Input->BindKey(EKeys::SpaceBar, IE_Pressed, this, &UAirportDoorInput::StartJump);
         Input->BindKey(EKeys::SpaceBar, IE_Released, this, &UAirportDoorInput::StopJump);
         LocalController->PushInputComponent(Input);
+    }
+
+    if (!bBoundMainSystemGameState)
+    {
+        if (ALostAndFoundGameState* LOFGameState = GetWorld()->GetGameState<ALostAndFoundGameState>())
+        {
+            LOFGameState->OnGameEnded.AddDynamic(this, &UAirportDoorInput::HandleMainSystemGameEnded);
+            bBoundMainSystemGameState = true;
+        }
     }
 
     APawn* Pawn = LocalController->GetPawn();
@@ -293,6 +339,7 @@ void UAirportDoorInput::Tick(float DeltaSeconds)
     {
         ReleasePawn();
         LastPawn = Pawn;
+        bUsingMainSystemCharacter = Cast<ALostAndFoundPlayerCharacter>(Pawn) != nullptr;
         if (ACharacter* Character = Cast<ACharacter>(Pawn))
         {
             if (UCameraComponent* Camera = Character->FindComponentByClass<UCameraComponent>())
@@ -310,13 +357,16 @@ void UAirportDoorInput::Tick(float DeltaSeconds)
                 Movement->JumpZVelocity = PlayerJumpZVelocity;
                 Movement->AirControl = PlayerAirControl;
                 CreateHeldFlashlight(*Character, *Camera);
-                CreateFieldTools(*Character, *Camera);
-                AddControlHints();
+                if (!bUsingMainSystemCharacter)
+                {
+                    CreateFieldTools(*Character, *Camera);
+                    AddControlHints();
+                }
             }
         }
     }
 
-    if (InventoryPanel) { SetInteractionPrompt(); return; }
+    if (InventoryPanel || bMainSystemGameEnded) { SetInteractionPrompt(); return; }
     const FString Recovery = bHiding ? FString() : RecoveryPrompt();
     if (!Recovery.IsEmpty()) SetInteractionPrompt(*Recovery);
     else if (!bHiding && CanReadOrder()) SetInteractionPrompt(TEXT("[F]  회수 의뢰서 확인"));
@@ -327,7 +377,11 @@ void UAirportDoorInput::Tick(float DeltaSeconds)
     {
         const bool bShiftHeld = LocalController->IsInputKeyDown(EKeys::LeftShift)
             || LocalController->IsInputKeyDown(EKeys::RightShift);
-        Movement->MaxWalkSpeed = OriginalWalkSpeed * (bShiftHeld ? RunSpeedScale : WalkSpeedScale);
+        const float DesiredSpeed = OriginalWalkSpeed * (bShiftHeld ? RunSpeedScale : WalkSpeedScale);
+        if (!FMath::IsNearlyEqual(Movement->MaxWalkSpeed, DesiredSpeed))
+        {
+            Movement->MaxWalkSpeed = DesiredSpeed;
+        }
     }
 
     if (PlayerMovement.IsValid())
@@ -380,10 +434,10 @@ void UAirportDoorInput::Tick(float DeltaSeconds)
 void UAirportDoorInput::AddControlHints()
 {
     if (ControlHints || !GEngine || !GEngine->GameViewport) return;
-    static const auto Font = MakeShared<FCompositeFont>(NAME_None,
-        FPaths::ProjectContentDir() / TEXT("AirportMenuUI/MenuSans.ttf"), EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
+    const TSharedRef<const FCompositeFont>& Font = GetSharedAirportMenuFont();
     const auto* Solid = FCoreStyle::Get().GetBrush("WhiteBrush");
-    auto Text = [](const TCHAR* Value)
+    TWeakObjectPtr<UAirportDoorInput> WeakSelf(this);
+    auto Text = [&Font](const TCHAR* Value)
     {
         return SNew(STextBlock).Text(FText::FromString(Value)).Font(FSlateFontInfo(Font,12))
             .ColorAndOpacity(FLinearColor(.94,.94,.94)).ShadowOffset(FVector2D(1,1)).ShadowColorAndOpacity(FLinearColor::Black);
@@ -391,23 +445,29 @@ void UAirportDoorInput::AddControlHints()
     auto Hint = [&](const TCHAR* Key,const TCHAR* Label,int32 Slot)
     {
         return SNew(SHorizontalBox)
-            .Visibility_Lambda([this,Slot]{
-                if ((Slot==1 || Slot==2) && !bOrderTaken) return EVisibility::Collapsed;
-                if (Slot==3 && !OrderSheet.IsValid()) return EVisibility::Collapsed;
+            .Visibility_Lambda([WeakSelf,Slot]{
+                const UAirportDoorInput* Self = WeakSelf.Get();
+                if (!Self) return EVisibility::Collapsed;
+                if ((Slot==1 || Slot==2) && !Self->bOrderTaken) return EVisibility::Collapsed;
+                if (Slot==3 && !Self->OrderSheet.IsValid()) return EVisibility::Collapsed;
                 return EVisibility::HitTestInvisible;
             })
             +SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
             [SNew(SBorder).BorderImage(Solid).BorderBackgroundColor(FLinearColor(.48,.48,.48)).Padding(1)
-                [SNew(SBorder).BorderImage(Solid).Padding(0).BorderBackgroundColor_Lambda([this,Slot]{
-                    const bool Active = Slot==0 ? bFlashlightOn && ToolSlot==0 : Slot==ToolSlot;
+                [SNew(SBorder).BorderImage(Solid).Padding(0).BorderBackgroundColor_Lambda([WeakSelf,Slot]{
+                    const UAirportDoorInput* Self = WeakSelf.Get();
+                    const bool Active = Self && (Slot==0 ? Self->bFlashlightOn && Self->ToolSlot==0 : Slot==Self->ToolSlot);
                     const float V=Active?.19f:.025f;
                     return FLinearColor(V,V,V);
                 })[SNew(SBox).WidthOverride(23).HeightOverride(20).HAlign(HAlign_Center).VAlign(VAlign_Center)[Text(Key)]]]]
             +SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(6,0,14,0)[Text(Label)];
     };
     ControlHints=SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("NoBrush")).Padding(FMargin(36,0,22,24)).VAlign(VAlign_Bottom)
-        .Visibility_Lambda([this]{return InventoryPanel || bHiding || bEntranceFading || !OrderSheet.IsValid()
-            ? EVisibility::Collapsed : EVisibility::HitTestInvisible;})
+        .Visibility_Lambda([WeakSelf]{
+            const UAirportDoorInput* Self = WeakSelf.Get();
+            return !Self || Self->InventoryPanel || Self->bHiding || Self->bEntranceFading || Self->bMainSystemGameEnded || !Self->OrderSheet.IsValid()
+                ? EVisibility::Collapsed : EVisibility::HitTestInvisible;
+        })
         [SNew(SHorizontalBox)
             +SHorizontalBox::Slot().AutoWidth()[Hint(TEXT("T"),TEXT("손전등"),0)]
             +SHorizontalBox::Slot().AutoWidth()[Hint(TEXT("1"),TEXT("검사기"),1)]
@@ -533,20 +593,26 @@ void UAirportDoorInput::UpdateFlashlightAndAmbient(ACharacter& Character, float 
 {
     if (USpotLightComponent* Lamp = Flashlight.Get(); Lamp && bFlashlightOn && !bHiding)
     {
-        float TargetScale = 1.f;
-        const FVector Start = Lamp->GetComponentLocation();
-        const FVector End = Start + Lamp->GetForwardVector() * FlashlightDimStartDist;
-        FHitResult Hit;
-        FCollisionQueryParams Params(SCENE_QUERY_STAT(FlashlightProximity), false, &Character);
-        if (GetWorld()->SweepSingleByChannel(Hit, Start, End, FQuat::Identity,
-            ECC_Visibility, FCollisionShape::MakeSphere(8.f), Params))
+        FlashlightSweepCooldown -= DeltaSeconds;
+        if (FlashlightSweepCooldown <= 0.f)
         {
-            const float Dist = Hit.Distance;
-            const float Alpha = FMath::Clamp(
-                (Dist - FlashlightDimMinDist) / (FlashlightDimStartDist - FlashlightDimMinDist), 0.f, 1.f);
-            TargetScale = FMath::Lerp(FlashlightMinScale, 1.f, Alpha * Alpha);
+            FlashlightSweepCooldown = 0.065f;
+            float TargetScale = 1.f;
+            const FVector Start = Lamp->GetComponentLocation();
+            const FVector End = Start + Lamp->GetForwardVector() * FlashlightDimStartDist;
+            FHitResult Hit;
+            FCollisionQueryParams Params(SCENE_QUERY_STAT(FlashlightProximity), false, &Character);
+            if (GetWorld()->SweepSingleByChannel(Hit, Start, End, FQuat::Identity,
+                ECC_Visibility, FCollisionShape::MakeSphere(8.f), Params))
+            {
+                const float Dist = Hit.Distance;
+                const float Alpha = FMath::Clamp(
+                    (Dist - FlashlightDimMinDist) / (FlashlightDimStartDist - FlashlightDimMinDist), 0.f, 1.f);
+                TargetScale = FMath::Lerp(FlashlightMinScale, 1.f, Alpha * Alpha);
+            }
+            FlashlightTargetScale = TargetScale;
         }
-        FlashlightIntensityScale = FMath::FInterpTo(FlashlightIntensityScale, TargetScale, DeltaSeconds, 10.f);
+        FlashlightIntensityScale = FMath::FInterpTo(FlashlightIntensityScale, FlashlightTargetScale, DeltaSeconds, 10.f);
         Lamp->SetIntensity(FlashlightBaseIntensity * FlashlightIntensityScale);
     }
 
@@ -661,8 +727,116 @@ void UAirportDoorInput::CreateHeldFlashlight(ACharacter& Character, UCameraCompo
 
 void UAirportDoorInput::Deinitialize()
 {
+    if (bBoundMainSystemGameState && GetWorld())
+    {
+        if (ALostAndFoundGameState* LOFGameState = GetWorld()->GetGameState<ALostAndFoundGameState>())
+        {
+            LOFGameState->OnGameEnded.RemoveDynamic(this, &UAirportDoorInput::HandleMainSystemGameEnded);
+        }
+    }
+    bBoundMainSystemGameState = false;
+    bMainSystemGameEnded = false;
+    if (PreloadHandle.IsValid())
+    {
+        PreloadHandle->ReleaseHandle();
+        PreloadHandle.Reset();
+    }
+    bPreloadStarted = false;
+    CachedLedgerBrushes.Reset();
+    CachedLedgerTextures.Reset();
+    CachedOrderMeshes.Reset();
+    CachedLatchSound = nullptr;
     UnbindInput();
     Super::Deinitialize();
+}
+
+void UAirportDoorInput::BeginPreloadAssets()
+{
+    bPreloadStarted = true;
+    TArray<FSoftObjectPath> AssetsToLoad;
+    static const TCHAR* const LedgerKeys[] = {
+        TEXT("Binder"), TEXT("AirportFlashlight"), TEXT("FieldDetector"), TEXT("FieldPurifier"),
+        TEXT("OrderBook"), TEXT("OrderFigure"), TEXT("OrderBadge"), TEXT("OrderTag")
+    };
+    for (const TCHAR* Key : LedgerKeys)
+    {
+        AssetsToLoad.Add(FSoftObjectPath(FString::Printf(TEXT("/Game/AirportMenuUI/Ledger/%s.%s"), Key, Key)));
+    }
+    static const TCHAR* const OrderAssets[] = { TEXT("Book"), TEXT("Figure"), TEXT("Badge"), TEXT("Tag") };
+    for (const TCHAR* Asset : OrderAssets)
+    {
+        AssetsToLoad.Add(FSoftObjectPath(FString::Printf(TEXT("/Game/Airport/Current/SearchFurniture/Orders/SM_Order%s.SM_Order%s"), Asset, Asset)));
+    }
+    AssetsToLoad.Add(FSoftObjectPath(TEXT("/Game/Airport/Current/TerminalEntry/S_TerminalLatch.S_TerminalLatch")));
+    AssetsToLoad.Add(FSoftObjectPath(TEXT("/Game/Airport/Current/TerminalEntry/T_TerminalSteel_BaseColor.T_TerminalSteel_BaseColor")));
+
+    TWeakObjectPtr<UAirportDoorInput> WeakSelf(this);
+    PreloadHandle = UAssetManager::GetStreamableManager().RequestAsyncLoad(
+        AssetsToLoad,
+        FStreamableDelegate::CreateLambda([WeakSelf]()
+        {
+            UAirportDoorInput* Self = WeakSelf.Get();
+            if (!Self) return;
+            for (const TCHAR* Key : LedgerKeys)
+            {
+                const FString Path = FString::Printf(TEXT("/Game/AirportMenuUI/Ledger/%s.%s"), Key, Key);
+                if (UTexture2D* Tex = Cast<UTexture2D>(FSoftObjectPath(Path).ResolveObject()))
+                {
+                    Self->CachedLedgerTextures.Add(Key, Tex);
+                }
+            }
+            for (const TCHAR* Asset : OrderAssets)
+            {
+                const FString Path = FString::Printf(TEXT("/Game/Airport/Current/SearchFurniture/Orders/SM_Order%s.SM_Order%s"), Asset, Asset);
+                if (UStaticMesh* Mesh = Cast<UStaticMesh>(FSoftObjectPath(Path).ResolveObject()))
+                {
+                    Self->CachedOrderMeshes.Add(Asset, Mesh);
+                }
+            }
+            Self->CachedLatchSound = Cast<USoundBase>(
+                FSoftObjectPath(TEXT("/Game/Airport/Current/TerminalEntry/S_TerminalLatch.S_TerminalLatch")).ResolveObject());
+            if (!Self->LockerDoorTexture)
+            {
+                Self->LockerDoorTexture = Cast<UTexture2D>(
+                    FSoftObjectPath(TEXT("/Game/Airport/Current/TerminalEntry/T_TerminalSteel_BaseColor.T_TerminalSteel_BaseColor")).ResolveObject());
+            }
+        }));
+}
+
+const FSlateBrush* UAirportDoorInput::GetLedgerBrush(const FString& Key)
+{
+    if (Key.IsEmpty())
+    {
+        return FCoreStyle::Get().GetBrush("NoBrush");
+    }
+    if (const TSharedPtr<FSlateBrush>* Existing = CachedLedgerBrushes.Find(Key))
+    {
+        return Existing->Get();
+    }
+    UTexture2D* Texture = nullptr;
+    if (const TObjectPtr<UTexture2D>* Cached = CachedLedgerTextures.Find(Key))
+    {
+        Texture = Cached->Get();
+    }
+    if (!Texture)
+    {
+        const FString AssetPath = FString::Printf(TEXT("/Game/AirportMenuUI/Ledger/%s.%s"), *Key, *Key);
+        Texture = LoadObject<UTexture2D>(nullptr, *AssetPath);
+        if (Texture)
+        {
+            CachedLedgerTextures.Add(Key, Texture);
+        }
+    }
+    if (!Texture)
+    {
+        return FCoreStyle::Get().GetBrush("NoBrush");
+    }
+    TSharedPtr<FSlateBrush> Brush = MakeShared<FSlateBrush>();
+    Brush->SetResourceObject(Texture);
+    Brush->ImageSize = FVector2D(Texture->GetSizeX(), Texture->GetSizeY());
+    Brush->DrawAs = ESlateBrushDrawType::Image;
+    CachedLedgerBrushes.Add(Key, Brush);
+    return Brush.Get();
 }
 
 void UAirportDoorInput::ReleasePawn()
@@ -718,6 +892,7 @@ void UAirportDoorInput::ReleasePawn()
     FlashlightLens.Reset();
     FlashlightStatus.Reset();
     bFlashlightOn = false;
+    bUsingMainSystemCharacter = false;
     FlashlightIntensityScale = 1.f;
     NightAmbientAlpha = 0.f;
     ReplacedFirstPersonMesh.Reset();
@@ -743,6 +918,8 @@ void UAirportDoorInput::UnbindInput()
     }
     EntrancePrompt.Reset();
     EntrancePromptText.Reset();
+    PromptKeyText.Reset();
+    PromptKeyCap.Reset();
     EntranceProgress.Reset();
     if (Controller.IsValid() && Input)
     {
@@ -793,23 +970,23 @@ AAirportDoor* UAirportDoorInput::FindAimedDoor(const FVector& Start, const FVect
 
 void UAirportDoorInput::Interact()
 {
-    if (InventoryPanel) return;
+    if (InventoryPanel || bMainSystemGameEnded) return;
     if (!bHiding && CanReadOrder())
     {
         StartRecovery();
         if (RecoveryItems.Num() != 3) return;
         bOrderTaken = true;
-        OrderSheet->SetVisibility(false);
+        if (OrderSheet.IsValid()) OrderSheet->SetVisibility(false);
         ToggleInventory();
         return;
     }
-    if (bOrderTaken && !bHiding && !bEntranceFading && !bDeparted)
+    if (!bUsingMainSystemCharacter && bOrderTaken && !bHiding && !bEntranceFading && !bDeparted)
     {
         if (AtTrunk())
         {
             for (auto& Item : RecoveryItems)
                 if (Item.State == ERecoveryState::Held) Item.State = ERecoveryState::Delivered;
-            bDeparted = RecoveryItems[0].State == ERecoveryState::Delivered;
+            bDeparted = RecoveryItems.IsValidIndex(0) && RecoveryItems[0].State == ERecoveryState::Delivered;
             if (bDeparted) ToggleInventory();
             return;
         }
@@ -830,6 +1007,14 @@ void UAirportDoorInput::Interact()
     FVector Start;
     FRotator View;
     Player->GetPlayerViewPoint(Start, View);
+    if (!bUsingMainSystemCharacter)
+    {
+        if (AActor* MainInteractable = FindAimedMainSystemInteractable(Start, View.Vector(), Player->GetPawn()))
+        {
+            ILostAndFoundInteractable::Execute_Interact(MainInteractable, Player->GetPawn());
+            return;
+        }
+    }
     AAirportDoor* Target = FindAimedDoor(Start, View.Vector(), Player->GetPawn());
     const bool bStorage = Target && (Target->ActorHasTag(TEXT("SearchDrawer")) || Target->ActorHasTag(TEXT("SearchCabinet")));
     if (ACharacter* Character = Cast<ACharacter>(Player->GetPawn()))
@@ -903,6 +1088,22 @@ void UAirportDoorInput::TickEntrance(APlayerController& Player, APawn* Pawn, flo
     FVector Start;
     FRotator View;
     Player.GetPlayerViewPoint(Start, View);
+    if (!bUsingMainSystemCharacter)
+    {
+        if (AActor* MainInteractable = FindAimedMainSystemInteractable(Start, View.Vector(), Pawn))
+        {
+            HeldEntrance.Reset();
+            EntranceHold = 0.f;
+            FString PromptStr = ILostAndFoundInteractable::Execute_GetInteractionPrompt(MainInteractable, Pawn).ToString();
+            if (PromptStr.StartsWith(TEXT("E:")))
+            {
+                PromptStr = PromptStr.RightChop(2).TrimStart();
+            }
+            const FString Formatted = FString::Printf(TEXT("[F]  %s"), *PromptStr);
+            SetInteractionPrompt(*Formatted);
+            return;
+        }
+    }
     AAirportDoor* Portal = FindAimedDoor(Start, View.Vector(), Pawn);
     const bool bDrawer = Portal && Portal->ActorHasTag(TEXT("SearchDrawer"));
     const bool bCabinet = Portal && Portal->ActorHasTag(TEXT("SearchCabinet"));
@@ -951,8 +1152,14 @@ void UAirportDoorInput::TickEntrance(APlayerController& Player, APawn* Pawn, flo
     {
         Player.PlayerCameraManager->StartCameraFade(0.f, 1.f, EntranceFadeOut, FLinearColor::Black, false, true);
     }
-    if (USoundBase* Latch = LoadObject<USoundBase>(nullptr,
-        TEXT("/Game/Airport/Current/TerminalEntry/S_TerminalLatch.S_TerminalLatch")))
+    USoundBase* Latch = CachedLatchSound.Get();
+    if (!Latch)
+    {
+        Latch = LoadObject<USoundBase>(nullptr,
+            TEXT("/Game/Airport/Current/TerminalEntry/S_TerminalLatch.S_TerminalLatch"));
+        CachedLatchSound = Latch;
+    }
+    if (Latch)
     {
         UGameplayStatics::PlaySound2D(this, Latch, .48f);
     }
@@ -962,14 +1169,14 @@ void UAirportDoorInput::SetInteractionPrompt(const TCHAR* Label)
 {
     if (!EntrancePrompt && Label && GEngine && GEngine->GameViewport)
     {
-        static const auto Font = MakeShared<FCompositeFont>(NAME_None,
-            FPaths::ProjectContentDir() / TEXT("AirportMenuUI/MenuSans.ttf"), EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
+        const TSharedRef<const FCompositeFont>& Font = GetSharedAirportMenuFont();
+        TWeakObjectPtr<UAirportDoorInput> WeakSelf(this);
         LastPromptLabel.Reset();
         EntrancePrompt = SNew(SOverlay)
             + SOverlay::Slot().HAlign(HAlign_Center)
             [
                 SNew(SVerticalBox)
-                + SVerticalBox::Slot().FillHeight(TAttribute<float>::CreateLambda([this] { return bHiding ? .93f : .57f; }))[SNew(SSpacer)]
+                + SVerticalBox::Slot().FillHeight(TAttribute<float>::CreateLambda([WeakSelf] { return WeakSelf.IsValid() && WeakSelf->bHiding ? .93f : .57f; }))[SNew(SSpacer)]
                 + SVerticalBox::Slot().AutoHeight()
                 [
                 SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
@@ -999,7 +1206,7 @@ void UAirportDoorInput::SetInteractionPrompt(const TCHAR* Label)
                     ]
                 ]
                 ]
-                + SVerticalBox::Slot().FillHeight(TAttribute<float>::CreateLambda([this] { return bHiding ? .07f : .43f; }))[SNew(SSpacer)]
+                + SVerticalBox::Slot().FillHeight(TAttribute<float>::CreateLambda([WeakSelf] { return WeakSelf.IsValid() && WeakSelf->bHiding ? .07f : .43f; }))[SNew(SSpacer)]
             ];
         GEngine->GameViewport->AddViewportWidgetContent(EntrancePrompt.ToSharedRef(), 11);
     }
@@ -1119,7 +1326,7 @@ TOptional<UAirportDoorInput::FHidePosition> UAirportDoorInput::FindHidePosition(
 {
     auto* Movement = Character.GetCharacterMovement();
     auto* Camera = Character.FindComponentByClass<UCameraComponent>();
-    if (!Camera || !Movement->IsMovingOnGround() || Controller->IsMoveInputIgnored()) return {};
+    if (!Camera || !Movement || !Controller.IsValid() || !Movement->IsMovingOnGround() || Controller->IsMoveInputIgnored()) return {};
     if (!bFurnitureCached) CacheHideFurniture();
     FCollisionQueryParams Query(SCENE_QUERY_STAT(HideFurniture), true, &Character);
     FHitResult Obstruction;
@@ -1168,6 +1375,7 @@ void UAirportDoorInput::EnterHiding(ACharacter& Character, const FHidePosition& 
     const FVector Origin = Character.GetActorLocation();
     auto* Movement = Character.GetCharacterMovement();
     auto* Camera = Character.FindComponentByClass<UCameraComponent>();
+    if (!Movement || !Camera || !Controller.IsValid()) return;
     HideReturn = Origin;
     PreviousFacing = Controller->GetControlRotation();
     PreviousPawnRotation = Character.GetActorQuat();
@@ -1235,10 +1443,39 @@ void UAirportDoorInput::LeaveHiding(bool bForce)
     if (auto* Character = Cast<ACharacter>(LastPawn.Get()))
     {
         auto* Capsule = Character->GetCapsuleComponent();
-        const FCollisionQueryParams Query(SCENE_QUERY_STAT(HideExit), false, Character);
-        if (!bForce && GetWorld()->OverlapBlockingTestByChannel(HideReturn, FQuat::Identity, ECC_Pawn,
-            FCollisionShape::MakeCapsule(Capsule->GetScaledCapsuleRadius(), Capsule->GetScaledCapsuleHalfHeight() - 1), Query)) return;
-        Character->SetActorLocationAndRotation(HideReturn, PreviousPawnRotation, false, nullptr, ETeleportType::TeleportPhysics);
+        FVector ExitLocation = HideReturn;
+        if (!bForce && Capsule)
+        {
+            const FCollisionQueryParams Query(SCENE_QUERY_STAT(HideExit), false, Character);
+            const FCollisionShape Shape = FCollisionShape::MakeCapsule(
+                Capsule->GetScaledCapsuleRadius(), FMath::Max(1.f, Capsule->GetScaledCapsuleHalfHeight() - 1.f));
+            const FVector Offsets[] = {
+                FVector::ZeroVector,
+                FVector(0.f, 0.f, 12.f),
+                PreviousFacing.Vector() * 25.f,
+                -PreviousFacing.Vector() * 25.f
+            };
+            bool bFoundSpot = false;
+            for (const FVector& Offset : Offsets)
+            {
+                const FVector Candidate = HideReturn + Offset;
+                if (!GetWorld()->OverlapBlockingTestByChannel(Candidate, FQuat::Identity, ECC_Pawn, Shape, Query))
+                {
+                    ExitLocation = Candidate;
+                    bFoundSpot = true;
+                    break;
+                }
+            }
+            if (!bFoundSpot)
+            {
+                if (GEngine)
+                {
+                    GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::Yellow, TEXT("출구가 막혀 있어 나갈 수 없습니다."));
+                }
+                return;
+            }
+        }
+        Character->SetActorLocationAndRotation(ExitLocation, PreviousPawnRotation, false, nullptr, ETeleportType::TeleportPhysics);
         CameraSmoothZOffset = 0.f;
         bHasLastPawnZ = false;
         if (auto* Camera = Character->FindComponentByClass<UCameraComponent>())
@@ -1263,7 +1500,7 @@ void UAirportDoorInput::LeaveHiding(bool bForce)
 
 bool UAirportDoorInput::CanReadOrder() const
 {
-    if (bOrderTaken || !OrderSheet.IsValid() || !Controller.IsValid() ||
+    if (bUsingMainSystemCharacter || bMainSystemGameEnded || bOrderTaken || !OrderSheet.IsValid() || !Controller.IsValid() ||
         !Cast<ACharacter>(Controller->GetPawn()) || bEntranceFading) return false;
     FVector Eye;
     FRotator View;
@@ -1289,11 +1526,16 @@ void UAirportDoorInput::CloseInventory()
     InventoryPanel.Reset();
     if (Controller.IsValid())
     {
+        if (bMainSystemGameEnded)
+        {
+            Controller->SetShowMouseCursor(true);
+            Controller->SetIgnoreMoveInput(true);
+            Controller->SetIgnoreLookInput(true);
+            Controller->SetInputMode(FInputModeUIOnly());
+            return;
+        }
         Controller->SetShowMouseCursor(bPreviousInventoryCursor);
         Controller->SetInputMode(FInputModeGameOnly());
-    }
-    if (Controller.IsValid())
-    {
         Controller->SetIgnoreMoveInput(false);
         Controller->SetIgnoreLookInput(false);
     }
@@ -1301,27 +1543,25 @@ void UAirportDoorInput::CloseInventory()
 
 void UAirportDoorInput::ToggleInventory()
 {
+    if (bUsingMainSystemCharacter || bMainSystemGameEnded) return;
     if (InventoryPanel) { CloseInventory(); if (bDeparted) UGameplayStatics::OpenLevel(this, TEXT("/Game/Maps/Airport_MainMenu")); return; }
     if (!OrderSheet.IsValid() || !Controller.IsValid() || !Cast<ACharacter>(Controller->GetPawn()) ||
         bHiding || bEntranceFading || !GEngine || !GEngine->GameViewport) return;
-    static const auto Font = MakeShared<FCompositeFont>(NAME_None,
-        FPaths::ProjectContentDir() / TEXT("AirportMenuUI/MenuSans.ttf"), EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
+    const TSharedRef<const FCompositeFont>& Font = GetSharedAirportMenuFont();
     const FLinearColor Ink(.034,.029,.024);
     const FSlateBrush* Solid = FCoreStyle::Get().GetBrush("WhiteBrush");
     auto Label = [&](const FString& Text, int Size)
     {
         return SNew(STextBlock).Text(FText::FromString(Text)).Font(FSlateFontInfo(Font,Size)).ColorAndOpacity(Ink).AutoWrapText(true);
     };
-    auto Photo = [](const FString& Key) -> const FSlateBrush*
+    TWeakObjectPtr<UAirportDoorInput> WeakSelf(this);
+    auto Photo = [WeakSelf](const FString& Key) -> const FSlateBrush*
     {
-        static TMap<FString,TSharedPtr<FSlateDynamicImageBrush>> Cache;
-        if (const auto* Existing = Cache.Find(Key)) return Existing->Get();
-        const FString Path = FPaths::ProjectContentDir() / TEXT("AirportMenuUI/Ledger") / (Key + TEXT(".png"));
-        auto* Texture = FImageUtils::ImportFileAsTexture2D(Path);
-        if (!Texture) return FCoreStyle::Get().GetBrush("NoBrush");
-        auto Brush = MakeShared<FSlateDynamicImageBrush>(Texture,FVector2D(Texture->GetSizeX(),Texture->GetSizeY()),FName(*Path));
-        Cache.Add(Key,Brush);
-        return &Brush.Get();
+        if (UAirportDoorInput* Self = WeakSelf.Get())
+        {
+            return Self->GetLedgerBrush(Key);
+        }
+        return FCoreStyle::Get().GetBrush("NoBrush");
     };
     auto Canvas = SNew(SConstraintCanvas);
     auto Place = [&](float X,float Y,float W,float H,TSharedRef<SWidget> Widget)
@@ -1426,16 +1666,26 @@ void UAirportDoorInput::StartRecovery()
             if (Candidate && Candidate->Leaves.Num() && Candidate->Leaves[0].BoxCenter.Equals(Spot.ContainerCenter,1.0))
             { Door=Candidate; break; }
         }
-        const FString Path=FString::Printf(TEXT("/Game/Airport/Current/SearchFurniture/Orders/SM_Order%s"),Spot.Asset);
-        auto* Mesh=LoadObject<UStaticMesh>(nullptr,*Path);
+        UStaticMesh* Mesh = nullptr;
+        if (const TObjectPtr<UStaticMesh>* Cached = CachedOrderMeshes.Find(Spot.Asset))
+        {
+            Mesh = Cached->Get();
+        }
+        if (!Mesh)
+        {
+            const FString Path=FString::Printf(TEXT("/Game/Airport/Current/SearchFurniture/Orders/SM_Order%s"),Spot.Asset);
+            Mesh=LoadObject<UStaticMesh>(nullptr,*Path);
+            if (Mesh) CachedOrderMeshes.Add(Spot.Asset, Mesh);
+        }
         if (!Door || !Mesh) break;
         auto* Actor=GetWorld()->SpawnActor<AStaticMeshActor>(Spot.Location,FRotator::ZeroRotator);
         if (!Actor) break;
         auto* Component=Actor->GetStaticMeshComponent();
+        if (!Component) { Actor->Destroy(); break; }
         Component->SetMobility(EComponentMobility::Movable);
         Component->SetStaticMesh(Mesh);
         Actor->SetActorEnableCollision(false);
-        if (Spot.Drawer)
+        if (Spot.Drawer && Door->Leaves.IsValidIndex(0) && Door->Leaves[0].Pieces.IsValidIndex(0) && IsValid(Door->Leaves[0].Pieces[0]))
         {
             auto& Leaf=Door->Leaves[0];
             // Attach directly to the sliding tray so the pickup follows its full travel.
@@ -1473,7 +1723,9 @@ int32 UAirportDoorInput::AimedRecovery() const
 bool UAirportDoorInput::AtTrunk() const
 {
     if (!OrderSheet.IsValid() || !Controller.IsValid() || !Controller->GetPawn() || bEntranceFading) return false;
-    const FVector Rear=OrderSheet->GetOwner()->GetActorTransform().TransformPosition(FVector(-367,0,0));
+    AActor* SheetOwner = OrderSheet->GetOwner();
+    if (!SheetOwner) return false;
+    const FVector Rear=SheetOwner->GetActorTransform().TransformPosition(FVector(-367,0,0));
     FVector Eye; FRotator View; Controller->GetPlayerViewPoint(Eye,View);
     return FVector::DistSquared(Eye,Rear)<FMath::Square(210.f) &&
         FVector::DotProduct((Rear-Eye).GetSafeNormal(),View.Vector())>.88;
@@ -1490,10 +1742,10 @@ FString UAirportDoorInput::RecoveryLine(int32 I) const
 
 FString UAirportDoorInput::RecoveryPrompt() const
 {
-    if (!bOrderTaken || bDeparted) return {};
+    if (bUsingMainSystemCharacter || bMainSystemGameEnded || !bOrderTaken || bDeparted || RecoveryItems.IsEmpty()) return {};
     if (AtTrunk())
     {
-        if (RecoveryItems[0].State==ERecoveryState::Held) return TEXT("[F]  인계 후 철수");
+        if (RecoveryItems.IsValidIndex(0) && RecoveryItems[0].State==ERecoveryState::Held) return TEXT("[F]  인계 후 철수");
         for (const auto& Item : RecoveryItems) if (Item.State==ERecoveryState::Held) return TEXT("[F]  추가 회수품 인계");
         return {};
     }
@@ -1507,7 +1759,7 @@ FString UAirportDoorInput::RecoveryPrompt() const
 
 void UAirportDoorInput::InspectRecovery()
 {
-    if (InventoryPanel || bHiding || ToolSlot != 1 || FieldPulse > 0.f) return;
+    if (bUsingMainSystemCharacter || InventoryPanel || bHiding || ToolSlot != 1 || FieldPulse > 0.f) return;
     const bool bDetected = AimedRecovery() == 0 && !bPurified;
     if (bDetected) bInspected = true;
     PlayFieldAction(bDetected ? 1 : 0, bDetected ? FLinearColor(1,.26,.04) : FLinearColor(.12,.55,.48));
@@ -1520,7 +1772,7 @@ float UAirportDoorInput::UpdateDetectorNeedle(float DeltaSeconds)
 
     float Signal = 0.f;
     float DesiredYaw = DetectorNeedleRest;
-    if (!bPurified && !bHiding && !bEntranceFading && RecoveryItems.IsValidIndex(0))
+    if (!bPurified && !bHiding && !bEntranceFading && Controller.IsValid() && RecoveryItems.IsValidIndex(0))
     {
         const FRecoveryItem& Item = RecoveryItems[0];
         const AStaticMeshActor* Target = Item.Actor.Get();
@@ -1567,7 +1819,7 @@ void UAirportDoorInput::CreateFieldTools(ACharacter& Character, UCameraComponent
     Tool->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::FirstPerson);
     Tool->SetLightingChannels(true,true,false);
     Tool->SetVisibility(ToolSlot != 0);
-    if (ToolSlot) Tool->SetStaticMesh(FieldMeshes[ToolSlot-1]);
+    if (ToolSlot && FieldMeshes.IsValidIndex(ToolSlot - 1)) Tool->SetStaticMesh(FieldMeshes[ToolSlot-1]);
     Tool->RegisterComponent();
     FieldView = Tool;
     if (auto* Mesh = LoadObject<UStaticMesh>(nullptr, *(Path + TEXT("SM_FieldDetectorNeedle"))))
@@ -1602,9 +1854,9 @@ void UAirportDoorInput::CreateFieldTools(ACharacter& Character, UCameraComponent
 
 void UAirportDoorInput::SwitchFieldTool(int32 Slot)
 {
-    if (!bOrderTaken || InventoryPanel || bHiding || !FieldView.IsValid()) return;
+    if (bUsingMainSystemCharacter || bMainSystemGameEnded || !bOrderTaken || InventoryPanel || bHiding || !FieldView.IsValid()) return;
     ToolSlot = ToolSlot == Slot ? 0 : Slot;
-    FieldView->SetStaticMesh(ToolSlot ? FieldMeshes[ToolSlot-1].Get() : nullptr);
+    FieldView->SetStaticMesh((ToolSlot && FieldMeshes.IsValidIndex(ToolSlot - 1)) ? FieldMeshes[ToolSlot-1].Get() : nullptr);
     FieldDraw = 1.f;
     FieldPulse = 0.f;
     if (auto* Needle = DetectorNeedle.Get())
@@ -1636,18 +1888,75 @@ void UAirportDoorInput::SelectPurifier()
 
 void UAirportDoorInput::UseRecovery(int32 I)
 {
+    if (!RecoveryItems.IsValidIndex(I)) return;
     if (I==0 && !bPurified)
     {
         if (bInspected && ToolSlot==2)
         {
             bPurified = true;
             PlayFieldAction(2, FLinearColor(.18,.65,1.f));
+            if (ALostAndFoundGameState* LOFGameState = GetWorld()->GetGameState<ALostAndFoundGameState>())
+            {
+                LOFGameState->NotifyItemPurified(RecoveryItems[I].Actor.Get());
+            }
         }
         return;
     }
     if (I==0 && ToolSlot!=0) return;
-    RecoveryItems[I].Actor->SetActorHiddenInGame(true);
+    if (AStaticMeshActor* Actor = RecoveryItems[I].Actor.Get())
+    {
+        Actor->SetActorHiddenInGame(true);
+    }
     RecoveryItems[I].State=ERecoveryState::Held;
+    if (I==0)
+    {
+        if (ALostAndFoundGameState* LOFGameState = GetWorld()->GetGameState<ALostAndFoundGameState>())
+        {
+            LOFGameState->RecordCursedItemRecovered();
+        }
+    }
+}
+
+AActor* UAirportDoorInput::FindAimedMainSystemInteractable(const FVector& Start, const FVector& Direction, const APawn* Pawn) const
+{
+    FHitResult Hit;
+    FCollisionQueryParams Params(SCENE_QUERY_STAT(MainSystemInteractable), false, Pawn);
+    if (!GetWorld()->LineTraceSingleByChannel(Hit, Start, Start + Direction * DoorInteractionRange, ECC_Visibility, Params))
+    {
+        return nullptr;
+    }
+    AActor* HitActor = Hit.GetActor();
+    if (IsValid(HitActor) && HitActor->GetClass()->ImplementsInterface(ULostAndFoundInteractable::StaticClass()) &&
+        ILostAndFoundInteractable::Execute_CanInteract(HitActor, const_cast<APawn*>(Pawn)))
+    {
+        return HitActor;
+    }
+    return nullptr;
+}
+
+void UAirportDoorInput::HandleMainSystemGameEnded(bool bPlayerWon, const FText& Message)
+{
+    if (bUsingMainSystemCharacter)
+    {
+        return;
+    }
+    bMainSystemGameEnded = true;
+    CloseInventory();
+    LeaveHiding(true);
+    CancelEntrance();
+    SetInteractionPrompt();
+    if (GEngine)
+    {
+        GEngine->AddOnScreenDebugMessage(-1, 8.f, bPlayerWon ? FColor::Green : FColor::Red,
+            FString::Printf(TEXT("[%s] %s"), bPlayerWon ? TEXT("회수 완료") : TEXT("임무 실패"), *Message.ToString()));
+    }
+    if (Controller.IsValid())
+    {
+        Controller->SetShowMouseCursor(true);
+        Controller->SetIgnoreMoveInput(true);
+        Controller->SetIgnoreLookInput(true);
+        Controller->SetInputMode(FInputModeUIOnly());
+    }
 }
 
 

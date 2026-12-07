@@ -4,6 +4,7 @@
 #include "Camera/CameraComponent.h"
 #include "Components/InputComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -12,7 +13,6 @@
 #include "LostAndFoundHUDWidget.h"
 #include "LostAndFoundInteractable.h"
 #include "LostAndFoundItemDefinition.h"
-#include "UObject/ConstructorHelpers.h"
 
 ALostAndFoundPlayerCharacter::ALostAndFoundPlayerCharacter()
 {
@@ -40,19 +40,7 @@ void ALostAndFoundPlayerCharacter::BeginPlay()
 		}
 	}
 
-	if (HUDWidgetClass)
-	{
-		if (APlayerController* PlayerController = Cast<APlayerController>(GetController()))
-		{
-			HUDWidget = CreateWidget<ULostAndFoundHUDWidget>(PlayerController, HUDWidgetClass);
-			if (HUDWidget)
-			{
-				HUDWidget->AddToViewport();
-				HUDWidget->SetInventoryVisible(false);
-				RefreshInventoryUI();
-			}
-		}
-	}
+	EnsureHUDWidget();
 
 	if (ALostAndFoundGameState* GameState = GetWorld()->GetGameState<ALostAndFoundGameState>())
 	{
@@ -60,10 +48,60 @@ void ALostAndFoundPlayerCharacter::BeginPlay()
 	}
 }
 
+void ALostAndFoundPlayerCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (Inventory)
+	{
+		Inventory->OnInventoryChanged.RemoveDynamic(this, &ALostAndFoundPlayerCharacter::HandleInventoryChanged);
+	}
+	if (UWorld* World = GetWorld())
+	{
+		if (ALostAndFoundGameState* GameState = World->GetGameState<ALostAndFoundGameState>())
+		{
+			GameState->OnGameEnded.RemoveDynamic(this, &ALostAndFoundPlayerCharacter::HandleGameEnded);
+		}
+	}
+	if (HUDWidget)
+	{
+		HUDWidget->RemoveFromParent();
+		HUDWidget = nullptr;
+	}
+	Super::EndPlay(EndPlayReason);
+}
+
+void ALostAndFoundPlayerCharacter::PossessedBy(AController* NewController)
+{
+	Super::PossessedBy(NewController);
+	EnsureHUDWidget();
+}
+
+void ALostAndFoundPlayerCharacter::EnsureHUDWidget()
+{
+	if (HUDWidget || !HUDWidgetClass)
+	{
+		return;
+	}
+	if (APlayerController* PlayerController = Cast<APlayerController>(GetController()); PlayerController && PlayerController->IsLocalController())
+	{
+		HUDWidget = CreateWidget<ULostAndFoundHUDWidget>(PlayerController, HUDWidgetClass);
+		if (HUDWidget)
+		{
+			HUDWidget->AddToViewport();
+			HUDWidget->SetInventoryVisible(false);
+			RefreshInventoryUI();
+		}
+	}
+}
+
 void ALostAndFoundPlayerCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-	UpdateFocusedInteractable();
+	InteractionTraceCooldown -= DeltaSeconds;
+	if (InteractionTraceCooldown <= 0.0f)
+	{
+		InteractionTraceCooldown = 0.075f;
+		UpdateFocusedInteractable();
+	}
 }
 
 void ALostAndFoundPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
@@ -93,7 +131,7 @@ void ALostAndFoundPlayerCharacter::SetupPlayerInputComponent(UInputComponent* Pl
 
 void ALostAndFoundPlayerCharacter::MoveForward(float Value)
 {
-	if (FMath::IsNearlyZero(Value) || bInventoryVisible)
+	if (FMath::IsNearlyZero(Value) || bInventoryVisible || bGameEnded)
 	{
 		return;
 	}
@@ -105,7 +143,7 @@ void ALostAndFoundPlayerCharacter::MoveForward(float Value)
 
 void ALostAndFoundPlayerCharacter::MoveRight(float Value)
 {
-	if (FMath::IsNearlyZero(Value) || bInventoryVisible)
+	if (FMath::IsNearlyZero(Value) || bInventoryVisible || bGameEnded)
 	{
 		return;
 	}
@@ -117,7 +155,7 @@ void ALostAndFoundPlayerCharacter::MoveRight(float Value)
 
 void ALostAndFoundPlayerCharacter::Turn(float Value)
 {
-	if (!bInventoryVisible)
+	if (!bInventoryVisible && !bGameEnded)
 	{
 		AddControllerYawInput(Value);
 	}
@@ -125,7 +163,7 @@ void ALostAndFoundPlayerCharacter::Turn(float Value)
 
 void ALostAndFoundPlayerCharacter::LookUp(float Value)
 {
-	if (!bInventoryVisible)
+	if (!bInventoryVisible && !bGameEnded)
 	{
 		AddControllerPitchInput(Value);
 	}
@@ -133,6 +171,10 @@ void ALostAndFoundPlayerCharacter::LookUp(float Value)
 
 void ALostAndFoundPlayerCharacter::InspectTarget()
 {
+	if (bInventoryVisible || bGameEnded)
+	{
+		return;
+	}
 	if (ALostAndFoundGameState* GameState = GetWorld()->GetGameState<ALostAndFoundGameState>(); GameState && !GameState->IsRunActive())
 	{
 		return;
@@ -161,7 +203,7 @@ void ALostAndFoundPlayerCharacter::InspectTarget()
 
 void ALostAndFoundPlayerCharacter::InteractWithTarget()
 {
-	if (bInventoryVisible)
+	if (bInventoryVisible || bGameEnded)
 	{
 		return;
 	}
@@ -287,7 +329,7 @@ void ALostAndFoundPlayerCharacter::TryPickUp(AActor* Target, ULostAndFoundItemDe
 
 void ALostAndFoundPlayerCharacter::SelectHotbarSlot(int32 SlotIndex)
 {
-	if (bInventoryVisible || !Inventory)
+	if (bInventoryVisible || bGameEnded || !Inventory)
 	{
 		return;
 	}
@@ -334,6 +376,10 @@ void ALostAndFoundPlayerCharacter::ShowMessage(const FText& Message)
 	{
 		HUDWidget->ShowGameplayMessage(Message);
 	}
+	else if (GEngine && !Message.IsEmpty())
+	{
+		GEngine->AddOnScreenDebugMessage(-1, 3.5f, FColor::Cyan, Message.ToString());
+	}
 }
 
 void ALostAndFoundPlayerCharacter::RefreshInventoryUI()
@@ -346,13 +392,25 @@ void ALostAndFoundPlayerCharacter::RefreshInventoryUI()
 
 void ALostAndFoundPlayerCharacter::HandleGameEnded(bool bPlayerWon, const FText& Message)
 {
+	bGameEnded = true;
+	bInventoryVisible = false;
 	if (HUDWidget)
 	{
 		HUDWidget->SetInventoryVisible(false);
 		HUDWidget->ShowGameResult(bPlayerWon, Message);
 	}
-	bInventoryVisible = false;
-	SetInventoryInputMode(false);
+	else if (GEngine)
+	{
+		GEngine->AddOnScreenDebugMessage(-1, 8.0f, bPlayerWon ? FColor::Green : FColor::Red,
+			FString::Printf(TEXT("[%s] %s"), bPlayerWon ? TEXT("승리") : TEXT("실패"), *Message.ToString()));
+	}
+	if (APlayerController* PlayerController = Cast<APlayerController>(GetController()))
+	{
+		PlayerController->bShowMouseCursor = true;
+		PlayerController->SetIgnoreMoveInput(true);
+		PlayerController->SetIgnoreLookInput(true);
+		PlayerController->SetInputMode(FInputModeUIOnly());
+	}
 }
 
 void ALostAndFoundPlayerCharacter::HandleInventoryChanged()
@@ -380,7 +438,7 @@ void ALostAndFoundPlayerCharacter::SetInventoryInputMode(bool bVisible)
 
 void ALostAndFoundPlayerCharacter::ToggleInventory()
 {
-	if (!HUDWidget)
+	if (bGameEnded || !HUDWidget)
 	{
 		return;
 	}
@@ -406,7 +464,7 @@ void ALostAndFoundPlayerCharacter::UnequipItem()
 
 void ALostAndFoundPlayerCharacter::OpenManual()
 {
-	if (!Inventory || !HUDWidget)
+	if (bGameEnded || !Inventory || !HUDWidget)
 	{
 		return;
 	}

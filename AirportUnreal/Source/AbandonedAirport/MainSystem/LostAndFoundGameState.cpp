@@ -1,11 +1,14 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "LostAndFoundGameState.h"
+#include "../AirportIntroTruck.h"
+#include "Components/StaticMeshComponent.h"
 #include "LostAndFoundClockHazard.h"
 #include "LostAndFoundGhostHazard.h"
 #include "LostAndFoundInteractable.h"
 #include "LostAndFoundItemActor.h"
 #include "LostAndFoundItemDefinition.h"
+#include "EngineUtils.h"
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
 
@@ -22,6 +25,34 @@ void ALostAndFoundGameState::BeginPlay()
 		return;
 	}
 
+	// Defer hazard timers while the player is still inside the intro arrival truck.
+	for (TActorIterator<AAirportIntroTruck> It(GetWorld()); It; ++It)
+	{
+		if (It->bStartInTruck && It->Body && It->Body->GetStaticMesh())
+		{
+			// Safety fallback in case the intro truck never reaches ExitTruck().
+			GetWorldTimerManager().SetTimer(IntroFallbackTimer, this, &ALostAndFoundGameState::StartHazards, 65.0f, false);
+			return;
+		}
+	}
+
+	StartHazards();
+}
+
+void ALostAndFoundGameState::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	ClearHazardTimers();
+	Super::EndPlay(EndPlayReason);
+}
+
+void ALostAndFoundGameState::StartHazards()
+{
+	GetWorldTimerManager().ClearTimer(IntroFallbackTimer);
+	if (bHazardsStarted || !bAutoStartHazards || !IsRunActive())
+	{
+		return;
+	}
+	bHazardsStarted = true;
 	ScheduleClockEvent(ClockFirstDelayMin, ClockFirstDelayMax);
 	SchedulePoltergeistEvent(PoltergeistFirstDelayMin, PoltergeistFirstDelayMax);
 	ScheduleGhostEvent(GhostFirstDelaySeconds);
@@ -256,6 +287,10 @@ void ALostAndFoundGameState::SpawnGhostEvent()
 	const FVector SpawnLocation = PlayerPawn->GetActorLocation() + Direction * FMath::FRandRange(GhostSpawnRadius * 0.5f, GhostSpawnRadius) + FVector(0.0f, 0.0f, 90.0f);
 	FActorSpawnParameters SpawnParameters;
 	SpawnParameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+	if (ALostAndFoundGhostHazard* PreviousGhost = ActiveGhost.Get())
+	{
+		PreviousGhost->DeactivateGhost();
+	}
 	ActiveGhost = GetWorld()->SpawnActor<ALostAndFoundGhostHazard>(GhostClass, SpawnLocation, (PlayerPawn->GetActorLocation() - SpawnLocation).Rotation(), SpawnParameters);
 	if (ALostAndFoundGhostHazard* Ghost = ActiveGhost.Get())
 	{
@@ -271,4 +306,5 @@ void ALostAndFoundGameState::ClearHazardTimers()
 	GetWorldTimerManager().ClearTimer(PoltergeistScheduleTimer);
 	GetWorldTimerManager().ClearTimer(PoltergeistFailureTimer);
 	GetWorldTimerManager().ClearTimer(GhostScheduleTimer);
+	GetWorldTimerManager().ClearTimer(IntroFallbackTimer);
 }

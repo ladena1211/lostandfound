@@ -1,10 +1,8 @@
 #include "AirportMainMenu.h"
 
 #include "Camera/CameraActor.h"
-#include "ImageUtils.h"
 #include "Widgets/Layout/SScaleBox.h"
 #include "Framework/Application/SlateApplication.h"
-#include "Components/WidgetComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/Texture2D.h"
@@ -62,19 +60,19 @@ void AAirportMenuMode::OpenMenu(APlayerController& Player)
         return;
     }
     MenuPlayer = &Player;
-    const FString Directory = FPaths::ProjectContentDir() / TEXT("AirportMenuUI/Console");
-    auto LoadBrush = [this, &Directory](const FString& File)
+    auto LoadBrush = [this](const FString& AssetName)
     {
-        UTexture2D* Texture = FImageUtils::ImportFileAsTexture2D(Directory / File);
-        ensureMsgf(Texture, TEXT("Missing CCTV menu art: %s"), *File);
+        const FString AssetPath = FString::Printf(TEXT("/Game/AirportMenuUI/Console/%s.%s"), *AssetName, *AssetName);
+        UTexture2D* Texture = LoadObject<UTexture2D>(nullptr, *AssetPath);
+        ensureMsgf(Texture, TEXT("Missing CCTV menu art: %s"), *AssetPath);
         ConsoleTextures.Add(Texture);
         FSlateBrush& Brush = ConsoleBrushes.AddDefaulted_GetRef();
         Brush.SetResourceObject(Texture);
         Brush.DrawAs = ESlateBrushDrawType::Image;
     };
-    LoadBrush(TEXT("Console.jpg"));
-    for (int32 I = 0; I < 3; ++I) LoadBrush(FString::Printf(TEXT("Key%d.png"), I));
-    for (int32 I = 0; I < 7; ++I) LoadBrush(FString::Printf(TEXT("Feed%d.png"), I));
+    LoadBrush(TEXT("Console"));
+    for (int32 I = 0; I < 3; ++I) LoadBrush(FString::Printf(TEXT("Key%d"), I));
+    for (int32 I = 0; I < 7; ++I) LoadBrush(FString::Printf(TEXT("Feed%d"), I));
     GEngine->GameViewport->AddViewportWidgetContent(
         SAssignNew(FallbackWidget, SOverlay).Visibility(EVisibility::HitTestInvisible)
         + SOverlay::Slot()[SNew(SColorBlock).Color(FLinearColor::Black)]
@@ -96,12 +94,13 @@ TSharedRef<SWidget> AAirportMenuMode::MakeTag()
     Surface->AddSlot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(562, 80, 0, 0)
         [SNew(SBox).WidthOverride(626).HeightOverride(490)
         [SAssignNew(MonitorImage, SImage).Image(&ConsoleBrushes[4])]];
+    TWeakObjectPtr<AAirportMenuMode> WeakThis(this);
     for (int32 I = 0; I < 3; ++I)
     {
         Surface->AddSlot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(116, KeyTop[I]*2, 0, 0)
             [SNew(SBox).WidthOverride(338).HeightOverride((KeyBottom[I]-KeyTop[I])*2)
             [SNew(SImage).Image(&ConsoleBrushes[1+I])
-                .Visibility_Lambda([this,I] { return Selection == I ? EVisibility::HitTestInvisible : EVisibility::Hidden; })]];
+                .Visibility_Lambda([WeakThis,I] { return WeakThis.IsValid() && WeakThis->Selection == I ? EVisibility::HitTestInvisible : EVisibility::Hidden; })]];
     }
     return Surface;
 }
@@ -212,41 +211,49 @@ void AAirportMenuMode::ShowPanel(EPanel NewPanel)
         SNew(STextBlock).Text(bSettings ? LOCTEXT("SettingsTitle", "화면 설정") : LOCTEXT("QuitTitle", "게임을 종료할까요?"))
         .Font(MenuFont(26)).ColorAndOpacity(OffWhite)
     ];
+    TWeakObjectPtr<AAirportMenuMode> WeakThis(this);
     if (bSettings && Settings)
     {
+        TWeakObjectPtr<UGameUserSettings> WeakSettings(Settings);
         Controls->AddSlot().AutoHeight().Padding(0, 0, 0, 9)
         [
             SAssignNew(FirstButton, SButton)
-            .OnClicked_Lambda([this] { bFullscreen = !bFullscreen; return FReply::Handled(); })
+            .OnClicked_Lambda([WeakThis] { if (AAirportMenuMode* Self = WeakThis.Get()) Self->bFullscreen = !Self->bFullscreen; return FReply::Handled(); })
             [
                 SNew(STextBlock).Font(MenuFont(17))
-                .Text_Lambda([this] { return bFullscreen ? LOCTEXT("Fullscreen", "화면 모드  ·  전체 화면") : LOCTEXT("Windowed", "화면 모드  ·  창 모드"); })
+                .Text_Lambda([WeakThis] { return WeakThis.IsValid() && WeakThis->bFullscreen ? LOCTEXT("Fullscreen", "화면 모드  ·  전체 화면") : LOCTEXT("Windowed", "화면 모드  ·  창 모드"); })
             ]
         ];
         Controls->AddSlot().AutoHeight().Padding(0, 0, 0, 9)
         [
-            SNew(SButton).OnClicked_Lambda([this] { QualityPreset = (QualityPreset + 1) % 5; return FReply::Handled(); })
+            SNew(SButton).OnClicked_Lambda([WeakThis] { if (AAirportMenuMode* Self = WeakThis.Get()) Self->QualityPreset = (Self->QualityPreset + 1) % 5; return FReply::Handled(); })
             [
                 SNew(STextBlock).Font(MenuFont(17))
-                .Text_Lambda([this]
+                .Text_Lambda([WeakThis]
                 {
                     const FText Levels[] = { LOCTEXT("Low", "낮음"), LOCTEXT("Medium", "보통"), LOCTEXT("High", "높음"),
                         LOCTEXT("Epic", "매우 높음"), LOCTEXT("Cinematic", "시네마틱") };
-                    return FText::Format(LOCTEXT("Quality", "그래픽 품질  ·  {0}"), Levels[QualityPreset]);
+                    const int32 Preset = WeakThis.IsValid() ? FMath::Clamp(WeakThis->QualityPreset, 0, 4) : 2;
+                    return FText::Format(LOCTEXT("Quality", "그래픽 품질  ·  {0}"), Levels[Preset]);
                 })
             ]
         ];
         Controls->AddSlot().AutoHeight().Padding(0, 0, 0, 9)
         [
-            SNew(SButton).OnClicked_Lambda([this, Settings]
+            SNew(SButton).OnClicked_Lambda([WeakThis, WeakSettings]
             {
-                Settings->SetFullscreenMode(bFullscreen ? EWindowMode::WindowedFullscreen : EWindowMode::Windowed);
-                if (Settings->GetOverallScalabilityLevel() != QualityPreset)
+                AAirportMenuMode* Self = WeakThis.Get();
+                UGameUserSettings* ValidSettings = WeakSettings.Get();
+                if (Self && ValidSettings)
                 {
-                    Settings->SetOverallScalabilityLevel(QualityPreset);
+                    ValidSettings->SetFullscreenMode(Self->bFullscreen ? EWindowMode::WindowedFullscreen : EWindowMode::Windowed);
+                    if (ValidSettings->GetOverallScalabilityLevel() != Self->QualityPreset)
+                    {
+                        ValidSettings->SetOverallScalabilityLevel(Self->QualityPreset);
+                    }
+                    ValidSettings->ApplySettings(false);
+                    Self->ClosePanel();
                 }
-                Settings->ApplySettings(false);
-                ClosePanel();
                 return FReply::Handled();
             })
             [
@@ -257,7 +264,7 @@ void AAirportMenuMode::ShowPanel(EPanel NewPanel)
 
     Controls->AddSlot().AutoHeight().Padding(0, 0, 0, 9)
     [
-        SNew(SButton).OnClicked_Lambda([this] { ClosePanel(); return FReply::Handled(); })
+        SNew(SButton).OnClicked_Lambda([WeakThis] { if (AAirportMenuMode* Self = WeakThis.Get()) Self->ClosePanel(); return FReply::Handled(); })
         [
             SNew(STextBlock).Text(LOCTEXT("Back", "돌아가기")).Font(MenuFont(17))
         ]
@@ -266,9 +273,12 @@ void AAirportMenuMode::ShowPanel(EPanel NewPanel)
     {
         Controls->AddSlot().AutoHeight()
         [
-            SAssignNew(FirstButton, SButton).OnClicked_Lambda([this]
+            SAssignNew(FirstButton, SButton).OnClicked_Lambda([WeakThis]
             {
-                UKismetSystemLibrary::QuitGame(this, MenuPlayer, EQuitPreference::Quit, false);
+                if (AAirportMenuMode* Self = WeakThis.Get())
+                {
+                    UKismetSystemLibrary::QuitGame(Self, Self->MenuPlayer, EQuitPreference::Quit, false);
+                }
                 return FReply::Handled();
             })
             [
@@ -319,16 +329,25 @@ void AAirportMenuMode::ClosePanel()
 
 void AAirportMenuMode::StartDeparture()
 {
+    if (!MenuPlayer || !GEngine || !GEngine->GameViewport)
+    {
+        return;
+    }
     Panel = EPanel::Departure;
     MenuPlayer->bShowMouseCursor = false;
     MenuPlayer->SetInputMode(FInputModeGameOnly());
     GEngine->GameViewport->SetMouseCaptureMode(GameplayMouseCapture);
     BurstRemaining = .45f;
     FrameRemaining = 0.f;
+    TWeakObjectPtr<AAirportMenuMode> WeakThis(this);
     GEngine->GameViewport->AddViewportWidgetContent(
         SAssignNew(FadeWidget, SColorBlock)
         .Visibility(EVisibility::HitTestInvisible)
-        .Color_Lambda([this] { return FLinearColor(0.f, 0.f, 0.f, FMath::Clamp((DepartureTime - FadeStart) / (TravelTime - FadeStart), 0.f, 1.f)); }),
+        .Color_Lambda([WeakThis]
+        {
+            const float Time = WeakThis.IsValid() ? WeakThis->DepartureTime : TravelTime;
+            return FLinearColor(0.f, 0.f, 0.f, FMath::Clamp((Time - FadeStart) / (TravelTime - FadeStart), 0.f, 1.f));
+        }),
         30);
     SetActorTickEnabled(true);
     UE_LOG(LogTemp, Display, TEXT("Airport menu: CCTV signal closing"));
@@ -388,10 +407,15 @@ void AAirportMenuMode::RemoveViewportWidgets()
     FadeWidget.Reset();
     FallbackWidget.Reset();
     ConsoleSurface.Reset();
+    MonitorImage.Reset();
 }
 
 void AAirportMenuMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+    if (MenuPlayer && GEngine && GEngine->GameViewport)
+    {
+        GEngine->GameViewport->SetMouseCaptureMode(GameplayMouseCapture);
+    }
     RemoveViewportWidgets();
     Super::EndPlay(EndPlayReason);
 }

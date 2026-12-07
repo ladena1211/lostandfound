@@ -50,6 +50,8 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+	virtual void PossessedBy(AController* NewController) override;
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 
@@ -66,6 +68,9 @@ private:
 	void ShowActionResult(ELostAndFoundActionResult Result);
 	void ShowMessage(const FText& Message);
 	void RefreshInventoryUI();
+	void EnsureHUDWidget();
+
+	UFUNCTION()
 	void HandleGameEnded(bool bPlayerWon, const FText& Message);
 	void SetInventoryInputMode(bool bVisible);
 
@@ -84,7 +89,12 @@ private:
 	void EquipSlot9();
 
 	TWeakObjectPtr<AActor> FocusedInteractable;
+
+	UPROPERTY(Transient)
 	TObjectPtr<ULostAndFoundHUDWidget> HUDWidget = nullptr;
+
 	FText LastInteractionPrompt;
+	float InteractionTraceCooldown = 0.0f;
 	bool bInventoryVisible = false;
+	bool bGameEnded = false;
 };
