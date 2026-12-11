@@ -2,10 +2,13 @@
 
 #include "LostAndFoundGhostHazard.h"
 #include "Components/SphereComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "GameFramework/Character.h"
 #include "Engine/World.h"
 #include "LostAndFoundGameState.h"
 #include "Kismet/GameplayStatics.h"
+#include "UObject/ConstructorHelpers.h"
 
 ALostAndFoundGhostHazard::ALostAndFoundGhostHazard()
 {
@@ -18,13 +21,22 @@ ALostAndFoundGhostHazard::ALostAndFoundGhostHazard()
 	CollisionSphere->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
 	CollisionSphere->SetCollisionResponseToChannel(ECC_WorldStatic, ECR_Block);
 	CollisionSphere->SetGenerateOverlapEvents(true);
+	GhostVisual = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("GhostVisual"));
+	GhostVisual->SetupAttachment(CollisionSphere);
+	GhostVisual->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	GhostVisual->SetGenerateOverlapEvents(false);
+	GhostVisual->SetRelativeLocation(FVector(0.0f, 0.0f, -221.0f));
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> ClothGhostMesh(TEXT("/Game/Characters/ClothGhost/ClothGhost.ClothGhost"));
+	if (ClothGhostMesh.Succeeded())
+	{
+		GhostVisual->SetStaticMesh(ClothGhostMesh.Object);
+	}
 }
 
 void ALostAndFoundGhostHazard::BeginPlay()
 {
 	Super::BeginPlay();
-	HomeLocation = GetActorLocation();
-	ChooseNextDestination();
 	CollisionSphere->OnComponentBeginOverlap.AddDynamic(this, &ALostAndFoundGhostHazard::HandleOverlap);
 }
 
@@ -36,18 +48,27 @@ void ALostAndFoundGhostHazard::Tick(float DeltaSeconds)
 		return;
 	}
 
-	if (FVector::DistSquared2D(GetActorLocation(), Destination) <= FMath::Square(100.0f))
-	{
-		ChooseNextDestination();
-		return;
-	}
+	ACharacter* PlayerCharacter = UGameplayStatics::GetPlayerCharacter(this, 0);
+	if (!IsValid(PlayerCharacter)) return;
 
-	const FVector NextLocation = FMath::VInterpConstantTo(GetActorLocation(), Destination, DeltaSeconds, MoveSpeed);
+	const FVector CurrentLocation = GetActorLocation();
+	FVector Direction = PlayerCharacter->GetActorLocation() - CurrentLocation;
+	Direction.Z = 0.0f;
+	Direction = Direction.GetSafeNormal();
+	if (Direction.IsNearlyZero()) return;
+
+	SetActorRotation(FRotator(0.0f, Direction.Rotation().Yaw, 0.0f));
+	const float MoveDistance = MoveSpeed * DeltaSeconds;
 	FHitResult Hit;
-	SetActorLocation(NextLocation, true, &Hit);
+	SetActorLocation(CurrentLocation + Direction * MoveDistance, true, &Hit);
 	if (Hit.bBlockingHit)
 	{
-		ChooseNextDestination();
+		const FVector SlideDirection = FVector::VectorPlaneProject(Direction, Hit.Normal).GetSafeNormal();
+		if (!SlideDirection.IsNearlyZero())
+		{
+			const float RemainingDistance = MoveDistance * (1.0f - Hit.Time);
+			SetActorLocation(GetActorLocation() + SlideDirection * RemainingDistance, true);
+		}
 	}
 }
 
@@ -56,7 +77,6 @@ void ALostAndFoundGhostHazard::ActivateForDuration(float DurationSeconds)
 	bIsActive = true;
 	SetLifeSpan(FMath::Max(0.1f, DurationSeconds));
 	CollisionSphere->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
-	ChooseNextDestination();
 }
 
 void ALostAndFoundGhostHazard::DeactivateGhost()
@@ -83,18 +103,4 @@ void ALostAndFoundGhostHazard::HandleOverlap(UPrimitiveComponent* OverlappedComp
 	{
 		GameState->ReportPlayerDeath(NSLOCTEXT("LostAndFound", "GhostTouchedPlayer", "귀신에게 붙잡혔습니다."));
 	}
-}
-
-void ALostAndFoundGhostHazard::ChooseNextDestination()
-{
-	FVector RandomDirection = FMath::VRand();
-	RandomDirection.Z = 0.0f;
-	RandomDirection = RandomDirection.GetSafeNormal();
-	if (RandomDirection.IsNearlyZero())
-	{
-		RandomDirection = FVector::ForwardVector;
-	}
-
-	Destination = HomeLocation + RandomDirection * FMath::FRandRange(WanderRadius * 0.25f, WanderRadius);
-	Destination.Z = GetActorLocation().Z;
 }

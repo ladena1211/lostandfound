@@ -8,6 +8,7 @@
 
 class USphereComponent;
 class UPrimitiveComponent;
+class UStaticMeshComponent;
 
 /** Contact kills the player; a Blueprint child supplies the ghost's appearance. */
 UCLASS(Blueprintable)
@@ -21,11 +22,11 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Lost and Found|Hazard")
 	TObjectPtr<USphereComponent> CollisionSphere;
 
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Lost and Found|Hazard", meta = (ClampMin = "0.0"))
-	float MoveSpeed = 240.0f;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Lost and Found|Hazard")
+	TObjectPtr<UStaticMeshComponent> GhostVisual;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Lost and Found|Hazard", meta = (ClampMin = "0.0"))
-	float WanderRadius = 700.0f;
+	float MoveSpeed = 240.0f; // Half of the airport's 480 uu/s unshifted walking speed.
 
 	void ActivateForDuration(float DurationSeconds);
 	void DeactivateGhost();
@@ -37,10 +38,5 @@ protected:
 private:
 	UFUNCTION()
 	void HandleOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult);
-
-	void ChooseNextDestination();
-
-	FVector HomeLocation = FVector::ZeroVector;
-	FVector Destination = FVector::ZeroVector;
 	bool bIsActive = true;
 };

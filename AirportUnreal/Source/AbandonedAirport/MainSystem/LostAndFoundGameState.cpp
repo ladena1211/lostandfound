@@ -10,6 +10,7 @@
 #include "LostAndFoundItemDefinition.h"
 #include "EngineUtils.h"
 #include "Engine/World.h"
+#include "GameFramework/PlayerStart.h"
 #include "Kismet/GameplayStatics.h"
 
 ALostAndFoundGameState::ALostAndFoundGameState()
@@ -55,7 +56,6 @@ void ALostAndFoundGameState::StartHazards()
 	bHazardsStarted = true;
 	ScheduleClockEvent(ClockFirstDelayMin, ClockFirstDelayMax);
 	SchedulePoltergeistEvent(PoltergeistFirstDelayMin, PoltergeistFirstDelayMax);
-	ScheduleGhostEvent(GhostFirstDelaySeconds);
 }
 
 void ALostAndFoundGameState::RecordCursedItemRecovered()
@@ -94,13 +94,16 @@ void ALostAndFoundGameState::EndGame(bool bPlayerWon, const FText& Message)
 	{
 		Item->NotifyPoltergeistResolved();
 	}
-	if (ALostAndFoundGhostHazard* Ghost = ActiveGhost.Get())
+	for (const TWeakObjectPtr<ALostAndFoundGhostHazard>& WeakGhost : ActiveGhosts)
 	{
-		Ghost->DeactivateGhost();
+		if (ALostAndFoundGhostHazard* Ghost = WeakGhost.Get())
+		{
+			Ghost->DeactivateGhost();
+		}
 	}
 	ActiveClock.Reset();
 	ActivePoltergeistTarget.Reset();
-	ActiveGhost.Reset();
+	ActiveGhosts.Reset();
 	OnGameEnded.Broadcast(bPlayerWon, Message);
 }
 
@@ -122,6 +125,28 @@ void ALostAndFoundGameState::RegisterClock(ALostAndFoundClockHazard* ClockActor)
 
 void ALostAndFoundGameState::NotifyItemPurified(AActor* ItemActor)
 {
+	if (IsValid(ItemActor) && ItemActor->ActorHasTag(TEXT("CursedLostProperty")))
+	{
+		const FName CountedTag(TEXT("CursedPropertyGhostEventCounted"));
+		if (ItemActor->ActorHasTag(CountedTag)) return;
+
+		ItemActor->Tags.AddUnique(CountedTag);
+		int32 PurifiedCount = 0;
+		for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+		{
+			if (It->ActorHasTag(TEXT("CursedLostProperty")) && It->ActorHasTag(CountedTag))
+			{
+				++PurifiedCount;
+			}
+		}
+
+		if (PurifiedCount == 3 || PurifiedCount == 6)
+		{
+			SpawnGhostEvent();
+		}
+		return;
+	}
+
 	if (!IsValid(ItemActor) || ActivePoltergeistTarget.Get() != ItemActor)
 	{
 		return;
@@ -255,14 +280,6 @@ void ALostAndFoundGameState::HandlePoltergeistTimeout()
 	EndGame(false, NSLOCTEXT("LostAndFound", "PoltergeistMessage", "폴터가이스트 분실물을 제시간에 정화하지 못했습니다."));
 }
 
-void ALostAndFoundGameState::ScheduleGhostEvent(float DelaySeconds)
-{
-	if (IsRunActive() && bAutoStartHazards)
-	{
-		GetWorldTimerManager().SetTimer(GhostScheduleTimer, this, &ALostAndFoundGameState::SpawnGhostEvent, FMath::Max(1.0f, DelaySeconds), false);
-	}
-}
-
 void ALostAndFoundGameState::SpawnGhostEvent()
 {
 	if (!IsRunActive() || !GhostClass)
@@ -273,30 +290,27 @@ void ALostAndFoundGameState::SpawnGhostEvent()
 	APawn* PlayerPawn = UGameplayStatics::GetPlayerPawn(this, 0);
 	if (!IsValid(PlayerPawn))
 	{
-		ScheduleGhostEvent(GhostRepeatIntervalSeconds);
 		return;
 	}
 
-	FVector Direction = FMath::VRand();
-	Direction.Z = 0.0f;
-	Direction = Direction.GetSafeNormal();
-	if (Direction.IsNearlyZero())
+	APlayerStart* PlayerStart = Cast<APlayerStart>(UGameplayStatics::GetActorOfClass(this, APlayerStart::StaticClass()));
+	if (!IsValid(PlayerStart))
 	{
-		Direction = FVector::ForwardVector;
+		UE_LOG(LogTemp, Warning, TEXT("Ghost event skipped: no PlayerStart found in the level."));
+		return;
 	}
-	const FVector SpawnLocation = PlayerPawn->GetActorLocation() + Direction * FMath::FRandRange(GhostSpawnRadius * 0.5f, GhostSpawnRadius) + FVector(0.0f, 0.0f, 90.0f);
+	const FVector SpawnLocation = PlayerStart->GetActorLocation() + PlayerStart->GetActorForwardVector() * GhostSpawnForwardOffset;
 	FActorSpawnParameters SpawnParameters;
 	SpawnParameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
-	if (ALostAndFoundGhostHazard* PreviousGhost = ActiveGhost.Get())
+	ActiveGhosts.RemoveAll([](const TWeakObjectPtr<ALostAndFoundGhostHazard>& Ghost)
 	{
-		PreviousGhost->DeactivateGhost();
-	}
-	ActiveGhost = GetWorld()->SpawnActor<ALostAndFoundGhostHazard>(GhostClass, SpawnLocation, (PlayerPawn->GetActorLocation() - SpawnLocation).Rotation(), SpawnParameters);
-	if (ALostAndFoundGhostHazard* Ghost = ActiveGhost.Get())
+		return !Ghost.IsValid();
+	});
+	if (ALostAndFoundGhostHazard* Ghost = GetWorld()->SpawnActor<ALostAndFoundGhostHazard>(GhostClass, SpawnLocation, (PlayerPawn->GetActorLocation() - SpawnLocation).Rotation(), SpawnParameters))
 	{
 		Ghost->ActivateForDuration(GhostDurationSeconds);
+		ActiveGhosts.AddUnique(Ghost);
 	}
-	ScheduleGhostEvent(GhostRepeatIntervalSeconds);
 }
 
 void ALostAndFoundGameState::ClearHazardTimers()
@@ -305,6 +319,5 @@ void ALostAndFoundGameState::ClearHazardTimers()
 	GetWorldTimerManager().ClearTimer(ClockFailureTimer);
 	GetWorldTimerManager().ClearTimer(PoltergeistScheduleTimer);
 	GetWorldTimerManager().ClearTimer(PoltergeistFailureTimer);
-	GetWorldTimerManager().ClearTimer(GhostScheduleTimer);
 	GetWorldTimerManager().ClearTimer(IntroFallbackTimer);
 }

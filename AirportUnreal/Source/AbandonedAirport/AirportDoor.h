@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "InputCoreTypes.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "AirportDoor.generated.h"
 
@@ -124,10 +125,12 @@ private:
     TSharedPtr<SWidget> ControlHints;
     void ToggleInventory();
     void CloseInventory();
+    void OpenOrderContract();
     void BeginPreloadAssets();
     const FSlateBrush* GetLedgerBrush(const FString& Key);
     bool bPreviousInventoryCursor = false;
     TSharedPtr<SWidget> InventoryPanel;
+    bool bShowingOrderContract = false;
     TSharedPtr<FStreamableHandle> PreloadHandle;
     bool bPreloadStarted = false;
     UPROPERTY(Transient)
@@ -149,6 +152,15 @@ private:
     };
     TArray<FRecoveryItem> RecoveryItems;
     bool bInspected = false, bPurified = false, bDeparted = false;
+    enum class EFieldHoldAction : uint8 { None, Inspect, Purify };
+    EFieldHoldAction ActiveFieldHoldAction = EFieldHoldAction::None;
+    FKey ActiveFieldHoldKey;
+    TWeakObjectPtr<AActor> ActiveFieldHoldTarget;
+    bool bActiveFieldHoldUsesRecoveryItem = false;
+    bool bPreviousFieldHoldMoveIgnored = false;
+    float ActiveFieldHoldElapsed = 0.f;
+    TArray<TWeakObjectPtr<AActor>> InspectedCursedProperties;
+    TArray<TWeakObjectPtr<AActor>> PurifiedCursedProperties;
     int32 ToolSlot = 0;
     TWeakObjectPtr<UStaticMeshComponent> FieldView;
     TWeakObjectPtr<UStaticMeshComponent> DetectorNeedle;
@@ -169,7 +181,18 @@ private:
     bool AtTrunk() const;
     FString RecoveryPrompt() const;
     FString RecoveryLine(int32 Index) const;
+    FString CursedPropertyPrompt() const;
+    AActor* FindAimedCursedProperty() const;
+    bool IsCursedPropertyInspected(AActor* Actor) const;
+    bool IsCursedPropertyPurified(AActor* Actor) const;
+    void StartFieldHold(EFieldHoldAction Action);
+    void TickFieldHold(float DeltaSeconds);
+    void CompleteFieldHold();
+    void CancelFieldHold();
+    void ReleaseFieldHold();
+    void ShowFieldMessage(const TCHAR* Message) const;
     void InspectRecovery();
+    void PurifyRecovery();
     void SelectDetector();
     void SelectPurifier();
     void UseRecovery(int32 Index);

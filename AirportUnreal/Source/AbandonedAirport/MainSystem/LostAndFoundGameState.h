@@ -65,16 +65,10 @@ public:
 	TSubclassOf<ALostAndFoundGhostHazard> GhostClass;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Lost and Found|Hazards|Ghost", meta = (ClampMin = "1.0"))
-	float GhostFirstDelaySeconds = 180.0f;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Lost and Found|Hazards|Ghost", meta = (ClampMin = "1.0"))
-	float GhostRepeatIntervalSeconds = 180.0f;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Lost and Found|Hazards|Ghost", meta = (ClampMin = "1.0"))
-	float GhostDurationSeconds = 20.0f;
+	float GhostDurationSeconds = 30.0f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Lost and Found|Hazards|Ghost", meta = (ClampMin = "100.0"))
-	float GhostSpawnRadius = 1200.0f;
+	float GhostSpawnForwardOffset = 450.0f;
 
 	UFUNCTION(BlueprintCallable, Category = "Lost and Found|Run")
 	void RecordCursedItemRecovered();
@@ -114,7 +108,6 @@ private:
 	void SchedulePoltergeistEvent(float MinDelay, float MaxDelay);
 	void TriggerRandomPoltergeistEvent();
 	void HandlePoltergeistTimeout();
-	void ScheduleGhostEvent(float DelaySeconds);
 	void SpawnGhostEvent();
 	void ClearHazardTimers();
 
@@ -122,13 +115,12 @@ private:
 	TArray<TWeakObjectPtr<ALostAndFoundClockHazard>> ClockActors;
 	TWeakObjectPtr<AActor> ActivePoltergeistTarget;
 	TWeakObjectPtr<ALostAndFoundClockHazard> ActiveClock;
-	TWeakObjectPtr<ALostAndFoundGhostHazard> ActiveGhost;
+	TArray<TWeakObjectPtr<ALostAndFoundGhostHazard>> ActiveGhosts;
 
 	FTimerHandle ClockScheduleTimer;
 	FTimerHandle ClockFailureTimer;
 	FTimerHandle PoltergeistScheduleTimer;
 	FTimerHandle PoltergeistFailureTimer;
-	FTimerHandle GhostScheduleTimer;
 	FTimerHandle IntroFallbackTimer;
 	bool bHazardsStarted = false;
 };

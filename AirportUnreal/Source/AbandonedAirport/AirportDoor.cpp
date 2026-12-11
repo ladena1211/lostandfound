@@ -66,6 +66,8 @@ constexpr float FlashlightDimStartDist = 220.f;
 constexpr float FlashlightDimMinDist = 35.f;
 constexpr float NightAmbientBaseIntensity = 0.14f;
 constexpr float DoorInteractionRange = 245.f;
+constexpr float CursedPropertyInteractionRange = 400.f;
+constexpr float CursedPropertyHoldDuration = 5.f;
 const FName HideLockerTag(TEXT("HideLocker"));
 const FName LockerDoorsTag(TEXT("LockerDoors"));
 constexpr float LockerPeekProgress = .37f; // About 27 degrees on each leaf after easing.
@@ -73,6 +75,42 @@ constexpr float LockerPeekEyeDepth = 13.f;
 constexpr float EntranceHoldDuration = .62f;
 constexpr float EntranceFadeOut = .22f;
 constexpr float EntranceFadeIn = .29f;
+
+struct FCursedPropertyDefinition
+{
+    const TCHAR* Id;
+    const TCHAR* DisplayName;
+};
+
+constexpr FCursedPropertyDefinition CursedPropertyDefinitions[] = {
+    {TEXT("briefcase"), TEXT("가죽 서류 가방")},
+    {TEXT("statuette"), TEXT("부엉이 조각상")},
+    {TEXT("book"), TEXT("책")},
+    {TEXT("flower_pot"), TEXT("화분")},
+    {TEXT("suitcase"), TEXT("캐리어")},
+    {TEXT("doll"), TEXT("곰 인형")}
+};
+
+FString GetCursedPropertyId(const AActor* Actor)
+{
+    if (!IsValid(Actor)) return {};
+    const FString Prefix = TEXT("lost_property_id=");
+    for (const FName& Tag : Actor->Tags)
+    {
+        const FString Value = Tag.ToString();
+        if (Value.StartsWith(Prefix)) return Value.RightChop(Prefix.Len());
+    }
+    return {};
+}
+
+FString GetCursedPropertyDisplayName(const FString& Id)
+{
+    for (const FCursedPropertyDefinition& Definition : CursedPropertyDefinitions)
+    {
+        if (Id == Definition.Id) return Definition.DisplayName;
+    }
+    return Id;
+}
 
 const TSharedRef<const FCompositeFont>& GetSharedAirportMenuFont()
 {
@@ -328,7 +366,10 @@ void UAirportDoorInput::Tick(float DeltaSeconds)
         Input = NewObject<UInputComponent>(LocalController);
         Input->RegisterComponent();
         Input->BindKey(EKeys::F, IE_Pressed, this, &UAirportDoorInput::Interact);
+        Input->BindKey(EKeys::E, IE_Pressed, this, &UAirportDoorInput::PurifyRecovery).bConsumeInput = false;
+        Input->BindKey(EKeys::E, IE_Released, this, &UAirportDoorInput::ReleaseFieldHold).bConsumeInput = false;
         Input->BindKey(EKeys::Q, IE_Pressed, this, &UAirportDoorInput::InspectRecovery).bConsumeInput = false;
+        Input->BindKey(EKeys::Q, IE_Released, this, &UAirportDoorInput::ReleaseFieldHold).bConsumeInput = false;
         Input->BindKey(EKeys::One, IE_Pressed, this, &UAirportDoorInput::SelectDetector).bConsumeInput = false;
         Input->BindKey(EKeys::Two, IE_Pressed, this, &UAirportDoorInput::SelectPurifier).bConsumeInput = false;
         Input->BindKey(EKeys::I, IE_Pressed, this, &UAirportDoorInput::ToggleInventory).bConsumeInput = false;
@@ -380,12 +421,22 @@ void UAirportDoorInput::Tick(float DeltaSeconds)
     }
 
     if (InventoryPanel || bMainSystemGameEnded) { SetInteractionPrompt(); return; }
-    if (LockerTransition != ELockerTransition::None) TickLockerTransition(DeltaSeconds);
-    const FString Recovery = bHiding ? FString() : RecoveryPrompt();
-    if (!Recovery.IsEmpty()) SetInteractionPrompt(*Recovery);
-    else if (!bHiding && CanReadOrder()) SetInteractionPrompt(TEXT("[F]  회수 의뢰서 확인"));
-    else if (bHiding) SetInteractionPrompt(LockerTransition == ELockerTransition::None ? TEXT("[F]  나오기") : nullptr);
-    else TickEntrance(*LocalController, Pawn, DeltaSeconds);
+    TickFieldHold(DeltaSeconds);
+    if (ActiveFieldHoldAction != EFieldHoldAction::None)
+    {
+        SetInteractionPrompt(ActiveFieldHoldAction == EFieldHoldAction::Inspect
+            ? TEXT("[Q]  검사 중") : TEXT("[E]  정화 중"));
+    }
+    else
+    {
+        if (LockerTransition != ELockerTransition::None) TickLockerTransition(DeltaSeconds);
+        const FString CursedPrompt = bHiding ? FString() : CursedPropertyPrompt();
+        const FString Recovery = !CursedPrompt.IsEmpty() ? CursedPrompt : (bHiding ? FString() : RecoveryPrompt());
+        if (!Recovery.IsEmpty()) SetInteractionPrompt(*Recovery);
+        else if (!bHiding && CanReadOrder()) SetInteractionPrompt(TEXT("[F]  회수 의뢰서 확인"));
+        else if (bHiding) SetInteractionPrompt(LockerTransition == ELockerTransition::None ? TEXT("[F]  나오기") : nullptr);
+        else TickEntrance(*LocalController, Pawn, DeltaSeconds);
+    }
 
     if (UCharacterMovementComponent* Movement = PlayerMovement.Get())
     {
@@ -462,7 +513,6 @@ void UAirportDoorInput::AddControlHints()
             .Visibility_Lambda([WeakSelf,Slot]{
                 const UAirportDoorInput* Self = WeakSelf.Get();
                 if (!Self) return EVisibility::Collapsed;
-                if ((Slot==1 || Slot==2) && !Self->bOrderTaken) return EVisibility::Collapsed;
                 if (Slot==3 && !Self->OrderSheet.IsValid()) return EVisibility::Collapsed;
                 return EVisibility::HitTestInvisible;
             })
@@ -541,7 +591,7 @@ void UAirportDoorInput::UpdateFlashlightVisibility()
 
 void UAirportDoorInput::StartJump()
 {
-    if (InventoryPanel || bHiding || bEntranceFading || !Controller.IsValid() || Controller->IsMoveInputIgnored())
+    if (ActiveFieldHoldAction != EFieldHoldAction::None || InventoryPanel || bHiding || bEntranceFading || !Controller.IsValid() || Controller->IsMoveInputIgnored())
     {
         return;
     }
@@ -860,6 +910,7 @@ const FSlateBrush* UAirportDoorInput::GetLedgerBrush(const FString& Key)
 
 void UAirportDoorInput::ReleasePawn()
 {
+    CancelFieldHold();
     if (ControlHints && GEngine && GEngine->GameViewport) GEngine->GameViewport->RemoveViewportWidgetContent(ControlHints.ToSharedRef());
     ControlHints.Reset();
     CloseInventory();
@@ -989,18 +1040,40 @@ AAirportDoor* UAirportDoorInput::FindAimedDoor(const FVector& Start, const FVect
 
 void UAirportDoorInput::Interact()
 {
-    if (InventoryPanel || bMainSystemGameEnded || LockerTransition != ELockerTransition::None) return;
+    if (ActiveFieldHoldAction != EFieldHoldAction::None || bMainSystemGameEnded || LockerTransition != ELockerTransition::None) return;
+    if (InventoryPanel)
+    {
+        if (bShowingOrderContract) CloseInventory();
+        return;
+    }
     if (!bHiding && CanReadOrder())
     {
         StartRecovery();
-        if (RecoveryItems.Num() != 3) return;
         bOrderTaken = true;
         if (OrderSheet.IsValid()) OrderSheet->SetVisibility(false);
-        ToggleInventory();
+        OpenOrderContract();
         return;
     }
     if (!bUsingMainSystemCharacter && bOrderTaken && !bHiding && !bEntranceFading && !bDeparted)
     {
+        if (AActor* CursedProperty = FindAimedCursedProperty())
+        {
+            if (!IsCursedPropertyPurified(CursedProperty))
+            {
+                ShowFieldMessage(TEXT("먼저 정화 도구로 정화하세요."));
+                return;
+            }
+
+            const FString PropertyId = GetCursedPropertyId(CursedProperty);
+            if (PropertyId.IsEmpty()) return;
+
+            CursedProperty->Tags.AddUnique(FName(TEXT("CursedPropertyCollected")));
+            CursedProperty->SetActorEnableCollision(false);
+            CursedProperty->SetActorHiddenInGame(true);
+            ShowFieldMessage(TEXT("정화된 분실물을 수집했습니다."));
+            return;
+        }
+
         if (AtTrunk())
         {
             for (auto& Item : RecoveryItems)
@@ -1245,7 +1318,10 @@ void UAirportDoorInput::SetInteractionPrompt(const TCHAR* Label)
                 if (bHasKey) PromptKeyText->SetText(FText::FromString(LastPromptLabel.Mid(1, EndKey - 1)));
                 EntrancePromptText->SetText(FText::FromString(bHasKey ? LastPromptLabel.Mid(EndKey + 1).TrimStart() : LastPromptLabel));
             }
-            const float Progress = FMath::Clamp(EntranceHold / EntranceHoldDuration, 0.f, 1.f);
+            const float HoldProgress = ActiveFieldHoldAction != EFieldHoldAction::None
+                ? ActiveFieldHoldElapsed / CursedPropertyHoldDuration
+                : EntranceHold / EntranceHoldDuration;
+            const float Progress = FMath::Clamp(HoldProgress, 0.f, 1.f);
             EntranceProgress->SetPercent(Progress);
             EntranceProgress->SetVisibility(Progress > 0.f ? EVisibility::HitTestInvisible : EVisibility::Hidden);
         }
@@ -1681,12 +1757,82 @@ bool UAirportDoorInput::CanReadOrder() const
     return !GetWorld()->LineTraceSingleByChannel(Hit, Eye, Target, ECC_Visibility, Query);
 }
 
+void UAirportDoorInput::OpenOrderContract()
+{
+    if (!Controller.IsValid() || !GEngine || !GEngine->GameViewport) return;
+
+    const TSharedRef<const FCompositeFont>& Font = GetSharedAirportMenuFont();
+    const FLinearColor Ink(.12f, .09f, .055f);
+    const FSlateBrush* Solid = FCoreStyle::Get().GetBrush("WhiteBrush");
+    auto Label = [&](const FString& Text, int32 Size)
+    {
+        return SNew(STextBlock)
+            .Text(FText::FromString(Text))
+            .Font(FSlateFontInfo(Font, Size))
+            .ColorAndOpacity(Ink)
+            .AutoWrapText(true);
+    };
+
+    const TArray<FString> CursedItems = {
+        TEXT("가죽 서류 가방"), TEXT("부엉이 조각상"), TEXT("책"),
+        TEXT("화분"), TEXT("캐리어"), TEXT("곰 인형")
+    };
+    auto ItemList = SNew(SVerticalBox);
+    for (int32 Index = 0; Index < CursedItems.Num(); ++Index)
+    {
+        ItemList->AddSlot().AutoHeight().Padding(0.f, 4.f)
+        [
+            SNew(SBorder)
+            .BorderImage(Solid)
+            .BorderBackgroundColor(FLinearColor(.84f, .78f, .65f))
+            .Padding(FMargin(14.f, 8.f))
+            [Label(FString::Printf(TEXT("%d.   %s"), Index + 1, *CursedItems[Index]), 20)]
+        ];
+    }
+
+    auto Content = SNew(SVerticalBox)
+        + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 0.f, 0.f, 8.f)
+        [Label(TEXT("회수 의뢰서"), 32)]
+        + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 0.f, 0.f, 20.f)
+        [Label(TEXT("다음 저주받은 분실물 6개를 찾아 검사하고 정화할 것."), 17)]
+        + SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 18.f)
+        [SNew(SColorBlock).Color(Ink).Size(FVector2D(500.f, 2.f))]
+        + SVerticalBox::Slot().FillHeight(1.f)
+        [ItemList]
+        + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 18.f, 0.f, 0.f)
+        [Label(TEXT("검사 도구: 1번 + Q   ·   정화 도구: 2번 + E"), 15)]
+        + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 6.f, 0.f, 0.f)
+        [Label(TEXT("F 또는 I 키를 눌러 닫기"), 14)];
+
+    InventoryPanel = SNew(SOverlay)
+        + SOverlay::Slot()
+        [SNew(SColorBlock).Color(FLinearColor(0.f, 0.f, 0.f, .68f))]
+        + SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
+        [
+            SNew(SBorder)
+            .BorderImage(Solid)
+            .BorderBackgroundColor(FLinearColor(.91f, .86f, .73f))
+            .Padding(FMargin(38.f, 30.f))
+            [SNew(SBox).WidthOverride(580.f).HeightOverride(590.f)[Content]]
+        ];
+
+    bShowingOrderContract = true;
+    bPreviousInventoryCursor = Controller->bShowMouseCursor;
+    Controller->SetInputMode(FInputModeGameAndUI().SetHideCursorDuringCapture(false));
+    Controller->SetShowMouseCursor(true);
+    GEngine->GameViewport->AddViewportWidgetContent(InventoryPanel.ToSharedRef(), 120);
+    Controller->SetIgnoreMoveInput(true);
+    Controller->SetIgnoreLookInput(true);
+    SetInteractionPrompt();
+}
+
 void UAirportDoorInput::CloseInventory()
 {
     if (!InventoryPanel) return;
     if (GEngine && GEngine->GameViewport)
         GEngine->GameViewport->RemoveViewportWidgetContent(InventoryPanel.ToSharedRef());
     InventoryPanel.Reset();
+    bShowingOrderContract = false;
     if (Controller.IsValid())
     {
         if (bMainSystemGameEnded)
@@ -1707,6 +1853,7 @@ void UAirportDoorInput::CloseInventory()
 void UAirportDoorInput::ToggleInventory()
 {
     if (bUsingMainSystemCharacter || bMainSystemGameEnded) return;
+    CancelFieldHold();
     if (InventoryPanel) { CloseInventory(); if (bDeparted) UGameplayStatics::OpenLevel(this, TEXT("/Game/Maps/Airport_MainMenu")); return; }
     if (!OrderSheet.IsValid() || !Controller.IsValid() || !Cast<ACharacter>(Controller->GetPawn()) ||
         bHiding || bEntranceFading || !GEngine || !GEngine->GameViewport) return;
@@ -1739,11 +1886,10 @@ void UAirportDoorInput::ToggleInventory()
     struct FEntry { FString Name, Image, Status; };
     TArray<FEntry> Entries;
     Entries.Add({TEXT("손전등"),TEXT("AirportFlashlight"),TEXT("휴대 장비")});
-    if (bOrderTaken)
-    {
-        Entries.Add({TEXT("검사기"),TEXT("FieldDetector"),TEXT("[1] 장착   ·   [Q] 검사")});
-        Entries.Add({TEXT("정화 도구"),TEXT("FieldPurifier"),TEXT("[2] 장착")});
-    }
+    const FString InspectionToolStatus = TEXT("[1] 장착   ·   [Q] 검사");
+    const FString PurificationToolStatus = TEXT("[2] 장착   ·   [E] 정화");
+    Entries.Add({TEXT("검사 도구"),TEXT("FieldDetector"),InspectionToolStatus});
+    Entries.Add({TEXT("정화 도구"),TEXT("FieldPurifier"),PurificationToolStatus});
     auto ItemEntry = [&](int32 I)
     {
         const auto& Item = RecoveryItems[I];
@@ -1760,27 +1906,60 @@ void UAirportDoorInput::ToggleInventory()
     if (bOrderTaken)
         for (int32 I=0; I<RecoveryItems.Num(); ++I)
             if (RecoveryItems[I].State==ERecoveryState::Held) Entries.Add(ItemEntry(I));
+
+    TSet<FString> CollectedCursedPropertyIds;
+    for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+    {
+        AActor* Actor = *It;
+        if (Actor->ActorHasTag(TEXT("CursedLostProperty")) && Actor->ActorHasTag(TEXT("CursedPropertyCollected")))
+        {
+            const FString Id = GetCursedPropertyId(Actor);
+            if (!Id.IsEmpty()) CollectedCursedPropertyIds.Add(Id);
+        }
+    }
+    for (const FCursedPropertyDefinition& Definition : CursedPropertyDefinitions)
+    {
+        if (CollectedCursedPropertyIds.Contains(Definition.Id))
+        {
+            Entries.Add({FString(Definition.DisplayName), FString(), TEXT("정화 완료 · 소지 중")});
+        }
+    }
+
     const FEntry First=bOrderTaken && RecoveryItems.Num() ? ItemEntry(0) : Entries[0];
     auto Title=Label(First.Name,24);
     auto Status=Label(First.Status,15);
-    auto Preview=SNew(SImage).Image(Photo(First.Image));
+    auto PreviewImage=SNew(SImage).Image(Photo(First.Image));
+    auto PreviewFallback=Label(First.Image.IsEmpty() ? First.Name : FString(),22);
+    PreviewFallback->SetJustification(ETextJustify::Center);
+    PreviewFallback->SetVisibility(First.Image.IsEmpty() ? EVisibility::Visible : EVisibility::Collapsed);
+    auto Preview=SNew(SOverlay)
+        + SOverlay::Slot()[PreviewImage]
+        + SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)[PreviewFallback];
     Place(530,68,235,44,Title);
     Place(775,77,145,40,Status);
     Place(529,125,368,254,SNew(SBorder).BorderImage(Solid).BorderBackgroundColor(FLinearColor(.105,.104,.095)).Padding(9)[Preview]);
-    auto Selected=MakeShared<FString>(First.Image);
+    auto Selected=MakeShared<FString>(First.Name);
     for (int32 I=0; I<Entries.Num(); ++I)
     {
         const FEntry Entry=Entries[I];
+        auto Thumbnail=SNew(SOverlay)
+            + SOverlay::Slot()[SNew(SImage).Image(Photo(Entry.Image))]
+            + SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
+            [Label(Entry.Image.IsEmpty() ? TEXT("회수 완료") : TEXT(""),13)];
         auto Card=SNew(SVerticalBox)
-            +SVerticalBox::Slot().FillHeight(1)[SNew(SBorder).BorderImage(Solid).BorderBackgroundColor(FLinearColor(.10,.10,.09)).Padding(2)[SNew(SImage).Image(Photo(Entry.Image))]]
-            +SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[SNew(SBorder).BorderImage(Solid).BorderBackgroundColor(FLinearColor(.78,.73,.62)).Padding(FMargin(8,1))[Label(Entry.Name,15)]];
-        Place(47+189*(I%2),125+145*(I/2),180,136,
+            +SVerticalBox::Slot().FillHeight(1)[SNew(SBorder).BorderImage(Solid).BorderBackgroundColor(FLinearColor(.10,.10,.09)).Padding(2)[Thumbnail]]
+            +SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[SNew(SBorder).BorderImage(Solid).BorderBackgroundColor(FLinearColor(.78,.73,.62)).Padding(FMargin(4,1))[Label(Entry.Name,12)]];
+        Place(47+150*(I%3),125+108*(I/3),142,100,
             SNew(SBorder).BorderImage(Solid).BorderBackgroundColor_Lambda([Selected,Entry]{
-                return *Selected==Entry.Image ? FLinearColor(.62,.32,.09) : FLinearColor(.45,.41,.33);}).Padding(2)
+                return *Selected==Entry.Name ? FLinearColor(.62,.32,.09) : FLinearColor(.45,.41,.33);}).Padding(2)
             [SNew(SButton).IsFocusable(false).ContentPadding(2).ButtonColorAndOpacity(FLinearColor(.74,.69,.59))
-             .OnClicked_Lambda([Entry,Title,Status,Preview,Selected,Photo]{
-                *Selected=Entry.Image; Title->SetText(FText::FromString(Entry.Name));
-                Status->SetText(FText::FromString(Entry.Status)); Preview->SetImage(Photo(Entry.Image)); return FReply::Handled();
+             .OnClicked_Lambda([Entry,Title,Status,PreviewImage,PreviewFallback,Selected,Photo]{
+                *Selected=Entry.Name; Title->SetText(FText::FromString(Entry.Name));
+                Status->SetText(FText::FromString(Entry.Status));
+                PreviewImage->SetImage(Photo(Entry.Image));
+                PreviewFallback->SetText(FText::FromString(Entry.Image.IsEmpty() ? Entry.Name : FString()));
+                PreviewFallback->SetVisibility(Entry.Image.IsEmpty() ? EVisibility::Visible : EVisibility::Collapsed);
+                return FReply::Handled();
              })[Card]]);
     }
     Place(530,393,365,2,SNew(SColorBlock).Color(Ink));
@@ -1992,16 +2171,252 @@ FString UAirportDoorInput::RecoveryPrompt() const
     if (I==INDEX_NONE) return {};
     if (I>0) return FString::Printf(TEXT("[F]  %s 챙기기"),*RecoveryItems[I].Name);
     if (!bInspected) return ToolSlot==1?TEXT("[Q]  저주 검사"):TEXT("[1]  검사 도구 꺼내기");
-    if (!bPurified) return ToolSlot==2?TEXT("[F]  저주 정화"):TEXT("저주 감지   ·   [2] 정화 도구");
+    if (!bPurified) return ToolSlot==2?TEXT("[E]  저주 정화"):TEXT("저주 감지   ·   [2] 정화 도구");
     return ToolSlot==0?TEXT("[F]  정화된 분실물 회수"):TEXT("정화 완료   ·   장비 키로 맨손 전환");
+}
+
+FString UAirportDoorInput::CursedPropertyPrompt() const
+{
+    if (bUsingMainSystemCharacter || bMainSystemGameEnded || !bOrderTaken || bDeparted)
+    {
+        return {};
+    }
+
+    AActor* Target = FindAimedCursedProperty();
+    if (!Target)
+    {
+        return {};
+    }
+    if (IsCursedPropertyPurified(Target))
+    {
+        return Target->ActorHasTag(TEXT("CursedPropertyCollected"))
+            ? TEXT("이미 수집한 물건입니다")
+            : TEXT("[F]  정화된 물건 수집");
+    }
+    if (!IsCursedPropertyInspected(Target))
+    {
+        return ToolSlot == 1 ? TEXT("[Q 길게]  5초 검사") : TEXT("[1]  검사 도구 선택");
+    }
+    return ToolSlot == 2 ? TEXT("[E 길게]  5초 정화") : TEXT("[2]  정화 도구 선택");
+}
+
+AActor* UAirportDoorInput::FindAimedCursedProperty() const
+{
+    if (!Controller.IsValid() || !GetWorld())
+    {
+        return nullptr;
+    }
+
+    FVector Eye;
+    FRotator View;
+    Controller->GetPlayerViewPoint(Eye, View);
+    const FVector End = Eye + View.Vector() * CursedPropertyInteractionRange;
+    FCollisionQueryParams Params(SCENE_QUERY_STAT(CursedLostProperty), true, Controller->GetPawn());
+    FHitResult Hit;
+    if (!GetWorld()->LineTraceSingleByChannel(Hit, Eye, End, ECC_Visibility, Params))
+    {
+        return nullptr;
+    }
+
+    AActor* HitActor = Hit.GetActor();
+    return IsValid(HitActor) && HitActor->ActorHasTag(TEXT("CursedLostProperty")) ? HitActor : nullptr;
+}
+
+bool UAirportDoorInput::IsCursedPropertyInspected(AActor* Actor) const
+{
+    return IsValid(Actor) && InspectedCursedProperties.Contains(TWeakObjectPtr<AActor>(Actor));
+}
+
+bool UAirportDoorInput::IsCursedPropertyPurified(AActor* Actor) const
+{
+    return IsValid(Actor) && PurifiedCursedProperties.Contains(TWeakObjectPtr<AActor>(Actor));
 }
 
 void UAirportDoorInput::InspectRecovery()
 {
-    if (bUsingMainSystemCharacter || InventoryPanel || bHiding || ToolSlot != 1 || FieldPulse > 0.f) return;
-    const bool bDetected = AimedRecovery() == 0 && !bPurified;
-    if (bDetected) bInspected = true;
-    PlayFieldAction(bDetected ? 1 : 0, bDetected ? FLinearColor(1,.26,.04) : FLinearColor(.12,.55,.48));
+    StartFieldHold(EFieldHoldAction::Inspect);
+}
+
+void UAirportDoorInput::PurifyRecovery()
+{
+    StartFieldHold(EFieldHoldAction::Purify);
+}
+
+void UAirportDoorInput::StartFieldHold(EFieldHoldAction Action)
+{
+    if (ActiveFieldHoldAction != EFieldHoldAction::None || bUsingMainSystemCharacter || bMainSystemGameEnded ||
+        InventoryPanel || bHiding || bEntranceFading || bDeparted || !Controller.IsValid())
+    {
+        return;
+    }
+
+    if (!bOrderTaken)
+    {
+        ShowFieldMessage(TEXT("먼저 회수 의뢰서를 확인하세요."));
+        return;
+    }
+
+    const int32 RequiredToolSlot = Action == EFieldHoldAction::Inspect ? 1 : 2;
+    if (ToolSlot != RequiredToolSlot)
+    {
+        ShowFieldMessage(Action == EFieldHoldAction::Inspect
+            ? TEXT("검사 도구를 먼저 들어주세요.")
+            : TEXT("정화 도구를 먼저 들어주세요."));
+        return;
+    }
+
+    AActor* Target = FindAimedCursedProperty();
+    bool bUsesRecoveryItem = false;
+    if (!Target && AimedRecovery() == 0 && RecoveryItems.IsValidIndex(0))
+    {
+        Target = RecoveryItems[0].Actor.Get();
+        bUsesRecoveryItem = IsValid(Target);
+    }
+    if (!IsValid(Target))
+    {
+        return;
+    }
+
+    const bool bAlreadyInspected = bUsesRecoveryItem ? bInspected : IsCursedPropertyInspected(Target);
+    const bool bAlreadyPurified = bUsesRecoveryItem ? bPurified : IsCursedPropertyPurified(Target);
+    if (Action == EFieldHoldAction::Inspect && bAlreadyInspected)
+    {
+        ShowFieldMessage(TEXT("이미 검사한 분실물입니다."));
+        return;
+    }
+    if (Action == EFieldHoldAction::Purify && !bAlreadyInspected)
+    {
+        ShowFieldMessage(TEXT("먼저 검사 도구로 검사하세요."));
+        return;
+    }
+    if (Action == EFieldHoldAction::Purify && bAlreadyPurified)
+    {
+        ShowFieldMessage(TEXT("이미 정화되었습니다."));
+        return;
+    }
+
+    ActiveFieldHoldAction = Action;
+    ActiveFieldHoldKey = Action == EFieldHoldAction::Inspect ? EKeys::Q : EKeys::E;
+    ActiveFieldHoldTarget = Target;
+    bActiveFieldHoldUsesRecoveryItem = bUsesRecoveryItem;
+    ActiveFieldHoldElapsed = 0.f;
+    bPreviousFieldHoldMoveIgnored = Controller->IsMoveInputIgnored();
+    Controller->SetIgnoreMoveInput(true);
+    if (ACharacter* Character = Cast<ACharacter>(Controller->GetPawn()))
+    {
+        if (UCharacterMovementComponent* Movement = Character->GetCharacterMovement())
+        {
+            Movement->StopMovementImmediately();
+        }
+    }
+    SetInteractionPrompt(Action == EFieldHoldAction::Inspect
+        ? TEXT("[Q]  검사 중") : TEXT("[E]  정화 중"));
+}
+
+void UAirportDoorInput::TickFieldHold(float DeltaSeconds)
+{
+    if (ActiveFieldHoldAction == EFieldHoldAction::None)
+    {
+        return;
+    }
+
+    AActor* Target = ActiveFieldHoldTarget.Get();
+    if (!Controller.IsValid() || !IsValid(Target) || !Controller->IsInputKeyDown(ActiveFieldHoldKey))
+    {
+        CancelFieldHold();
+        return;
+    }
+
+    const bool bStillAimed = bActiveFieldHoldUsesRecoveryItem
+        ? AimedRecovery() == 0
+        : FindAimedCursedProperty() == Target;
+    if (!bStillAimed)
+    {
+        CancelFieldHold();
+        return;
+    }
+
+    ActiveFieldHoldElapsed += DeltaSeconds;
+    if (ActiveFieldHoldElapsed >= CursedPropertyHoldDuration)
+    {
+        CompleteFieldHold();
+    }
+}
+
+void UAirportDoorInput::CompleteFieldHold()
+{
+    AActor* Target = ActiveFieldHoldTarget.Get();
+    if (!IsValid(Target))
+    {
+        CancelFieldHold();
+        return;
+    }
+
+    if (ActiveFieldHoldAction == EFieldHoldAction::Inspect)
+    {
+        if (bActiveFieldHoldUsesRecoveryItem)
+        {
+            bInspected = true;
+        }
+        else
+        {
+            InspectedCursedProperties.AddUnique(TWeakObjectPtr<AActor>(Target));
+        }
+        PlayFieldAction(1, FLinearColor(1.f,.26f,.04f));
+        ShowFieldMessage(TEXT("저주받은 물건입니다"));
+    }
+    else if (ActiveFieldHoldAction == EFieldHoldAction::Purify)
+    {
+        if (bActiveFieldHoldUsesRecoveryItem)
+        {
+            bPurified = true;
+        }
+        else
+        {
+            PurifiedCursedProperties.AddUnique(TWeakObjectPtr<AActor>(Target));
+        }
+        PlayFieldAction(2, FLinearColor(.18f,.65f,1.f));
+        if (ALostAndFoundGameState* LOFGameState = GetWorld()->GetGameState<ALostAndFoundGameState>())
+        {
+            LOFGameState->NotifyItemPurified(Target);
+        }
+        ShowFieldMessage(TEXT("정화되었습니다"));
+    }
+
+    CancelFieldHold();
+}
+
+void UAirportDoorInput::CancelFieldHold()
+{
+    if (ActiveFieldHoldAction == EFieldHoldAction::None)
+    {
+        return;
+    }
+
+    ActiveFieldHoldAction = EFieldHoldAction::None;
+    ActiveFieldHoldTarget.Reset();
+    ActiveFieldHoldKey = FKey();
+    bActiveFieldHoldUsesRecoveryItem = false;
+    ActiveFieldHoldElapsed = 0.f;
+    if (Controller.IsValid())
+    {
+        Controller->SetIgnoreMoveInput(bPreviousFieldHoldMoveIgnored);
+    }
+    bPreviousFieldHoldMoveIgnored = false;
+    SetInteractionPrompt();
+}
+
+void UAirportDoorInput::ReleaseFieldHold()
+{
+    CancelFieldHold();
+}
+
+void UAirportDoorInput::ShowFieldMessage(const TCHAR* Message) const
+{
+    if (GEngine && Message)
+    {
+        GEngine->AddOnScreenDebugMessage(7831, 3.f, FColor(245, 238, 210), Message);
+    }
 }
 
 float UAirportDoorInput::UpdateDetectorNeedle(float DeltaSeconds)
@@ -2093,7 +2508,8 @@ void UAirportDoorInput::CreateFieldTools(ACharacter& Character, UCameraComponent
 
 void UAirportDoorInput::SwitchFieldTool(int32 Slot)
 {
-    if (bUsingMainSystemCharacter || bMainSystemGameEnded || !bOrderTaken || InventoryPanel || bHiding || !FieldView.IsValid()) return;
+    if (bUsingMainSystemCharacter || bMainSystemGameEnded || InventoryPanel || bHiding || !FieldView.IsValid()) return;
+    CancelFieldHold();
     ToolSlot = ToolSlot == Slot ? 0 : Slot;
     FieldView->SetStaticMesh((ToolSlot && FieldMeshes.IsValidIndex(ToolSlot - 1)) ? FieldMeshes[ToolSlot-1].Get() : nullptr);
     FieldDraw = 1.f;
@@ -2128,19 +2544,7 @@ void UAirportDoorInput::SelectPurifier()
 void UAirportDoorInput::UseRecovery(int32 I)
 {
     if (!RecoveryItems.IsValidIndex(I)) return;
-    if (I==0 && !bPurified)
-    {
-        if (bInspected && ToolSlot==2)
-        {
-            bPurified = true;
-            PlayFieldAction(2, FLinearColor(.18,.65,1.f));
-            if (ALostAndFoundGameState* LOFGameState = GetWorld()->GetGameState<ALostAndFoundGameState>())
-            {
-                LOFGameState->NotifyItemPurified(RecoveryItems[I].Actor.Get());
-            }
-        }
-        return;
-    }
+    if (I==0 && !bPurified) return;
     if (I==0 && ToolSlot!=0) return;
     if (AStaticMeshActor* Actor = RecoveryItems[I].Actor.Get())
     {
@@ -2180,6 +2584,7 @@ void UAirportDoorInput::HandleMainSystemGameEnded(bool bPlayerWon, const FText& 
         return;
     }
     bMainSystemGameEnded = true;
+    CancelFieldHold();
     CloseInventory();
     LeaveHiding(true);
     CancelEntrance();
