@@ -66,6 +66,10 @@ constexpr float FlashlightDimStartDist = 220.f;
 constexpr float FlashlightDimMinDist = 35.f;
 constexpr float NightAmbientBaseIntensity = 0.14f;
 constexpr float DoorInteractionRange = 245.f;
+const FName HideLockerTag(TEXT("HideLocker"));
+const FName LockerDoorsTag(TEXT("LockerDoors"));
+constexpr float LockerPeekProgress = .37f; // About 27 degrees on each leaf after easing.
+constexpr float LockerPeekEyeDepth = 13.f;
 constexpr float EntranceHoldDuration = .62f;
 constexpr float EntranceFadeOut = .22f;
 constexpr float EntranceFadeIn = .29f;
@@ -159,7 +163,14 @@ void AAirportDoor::Toggle(const FVector& Eye, const FVector& Aim)
             Leaf.SwingSign = Direction < 0.0 ? -1.f : 1.f;
         }
     }
-    bOpening = !bOpening;
+    SetOpening(!bOpening);
+}
+
+void AAirportDoor::SetOpening(bool bOpen, float InRestProgress)
+{
+    if (bOpening == bOpen && RestProgress == InRestProgress) return;
+    bOpening = bOpen;
+    RestProgress = InRestProgress;
     bWaitingForPawnClear = false;
     SetActorTickEnabled(true);
 }
@@ -187,7 +198,8 @@ bool AAirportDoor::IsBlocked(float Alpha) const
 
 void AAirportDoor::ApplyMotion(float Alpha)
 {
-    const bool bBlockPawn = !bOpening && Alpha <= 0.05f && !bWaitingForPawnClear;
+    const float RestAlpha = FMath::SmoothStep(0.f, 1.f, RestProgress);
+    const bool bBlockPawn = !bOpening && Alpha <= RestAlpha + 0.05f && !bWaitingForPawnClear;
     for (FAirportDoorLeaf& Leaf : Leaves)
     {
         const FTransform Motion = Leaf.Motion(Alpha);
@@ -211,15 +223,16 @@ void AAirportDoor::Tick(float DeltaSeconds)
     Super::Tick(DeltaSeconds);
     if (bWaitingForPawnClear)
     {
-        if (!IsBlocked(0.f))
+        const float RestAlpha = FMath::SmoothStep(0.f, 1.f, RestProgress);
+        if (!IsBlocked(RestAlpha))
         {
             bWaitingForPawnClear = false;
-            ApplyMotion(0.f);
+            ApplyMotion(RestAlpha);
             SetActorTickEnabled(false);
         }
         return;
     }
-    const float Target = bOpening ? 1.f : 0.f;
+    const float Target = bOpening ? 1.f : RestProgress;
     float Remaining = FMath::Min(DeltaSeconds * 1.25f, 0.20f);
     bool bReachedTarget = false;
     while (Remaining > UE_KINDA_SMALL_NUMBER)
@@ -237,7 +250,7 @@ void AAirportDoor::Tick(float DeltaSeconds)
     const float Alpha = FMath::SmoothStep(0.f, 1.f, Progress);
     if (bReachedTarget)
     {
-        if (!bOpening && IsBlocked(0.f))
+        if (!bOpening && IsBlocked(Alpha))
         {
             bWaitingForPawnClear = true;
             ApplyMotion(Alpha);
@@ -367,10 +380,11 @@ void UAirportDoorInput::Tick(float DeltaSeconds)
     }
 
     if (InventoryPanel || bMainSystemGameEnded) { SetInteractionPrompt(); return; }
+    if (LockerTransition != ELockerTransition::None) TickLockerTransition(DeltaSeconds);
     const FString Recovery = bHiding ? FString() : RecoveryPrompt();
     if (!Recovery.IsEmpty()) SetInteractionPrompt(*Recovery);
     else if (!bHiding && CanReadOrder()) SetInteractionPrompt(TEXT("[F]  회수 의뢰서 확인"));
-    else if (bHiding) SetInteractionPrompt(TEXT("[F]  나오기"));
+    else if (bHiding) SetInteractionPrompt(LockerTransition == ELockerTransition::None ? TEXT("[F]  나오기") : nullptr);
     else TickEntrance(*LocalController, Pawn, DeltaSeconds);
 
     if (UCharacterMovementComponent* Movement = PlayerMovement.Get())
@@ -485,7 +499,12 @@ void UAirportDoorInput::ToggleFlashlight()
     {
         return;
     }
-    bFlashlightOn = !bFlashlightOn;
+    SetFlashlightOn(!bFlashlightOn);
+}
+
+void UAirportDoorInput::SetFlashlightOn(bool bOn)
+{
+    bFlashlightOn = bOn;
     UpdateFlashlightVisibility();
     if (UMaterialInstanceDynamic* Lens = FlashlightLens.Get())
     {
@@ -932,7 +951,7 @@ void UAirportDoorInput::UnbindInput()
 
 void UAirportDoorInput::RegisterDoor(AAirportDoor* Door)
 {
-    InteractionDoors.AddUnique(Door);
+    if (!Door->ActorHasTag(LockerDoorsTag)) InteractionDoors.AddUnique(Door);
 }
 
 void UAirportDoorInput::UnregisterDoor(AAirportDoor* Door)
@@ -970,7 +989,7 @@ AAirportDoor* UAirportDoorInput::FindAimedDoor(const FVector& Start, const FVect
 
 void UAirportDoorInput::Interact()
 {
-    if (InventoryPanel || bMainSystemGameEnded) return;
+    if (InventoryPanel || bMainSystemGameEnded || LockerTransition != ELockerTransition::None) return;
     if (!bHiding && CanReadOrder())
     {
         StartRecovery();
@@ -1001,7 +1020,8 @@ void UAirportDoorInput::Interact()
     }
     if (bHiding)
     {
-        LeaveHiding(false);
+        if (ActiveLockerDoors.IsValid()) BeginLockerExit();
+        else LeaveHiding(false);
         return;
     }
     FVector Start;
@@ -1023,7 +1043,8 @@ void UAirportDoorInput::Interact()
         if (!bStorage)
         if (auto Position = FindHidePosition(*Character, Start, View.Vector()))
         {
-            EnterHiding(*Character, *Position);
+            if (Position->Doors) BeginLockerEntry(*Character, *Position);
+            else EnterHiding(*Character, *Position);
             return;
         }
     }
@@ -1260,7 +1281,6 @@ const TCHAR* const HideDesks[] = {
     TEXT("B026_SM_03173_"), // Office desk
     TEXT("B037_SM_04556_"), // Staff break room table
 };
-const TCHAR* const HideLockers[] = { TEXT("B006_SM_00666_"), TEXT("B039_SM_04815_") };
 
 class SLockerDoorPanel : public SCompoundWidget
 {
@@ -1316,7 +1336,7 @@ void UAirportDoorInput::CacheHideFurniture()
         UStaticMeshComponent* Mesh = It->GetStaticMeshComponent();
         if (!Mesh || !Mesh->GetStaticMesh()) continue;
         const FString Name = Mesh->GetStaticMesh()->GetName();
-        if (MatchesFurniture(Name, HideDesks) || MatchesFurniture(Name, HideLockers))
+        if (It->ActorHasTag(HideLockerTag) || MatchesFurniture(Name, HideDesks))
             HideFurniture.Add(Mesh);
     }
     bFurnitureCached = true;
@@ -1342,7 +1362,7 @@ TOptional<UAirportDoorInput::FHidePosition> UAirportDoorInput::FindHidePosition(
         if (!FMath::LineExtentBoxIntersection(Box, Eye, End, FVector(2), Contact, Normal, Time)) continue;
         if (Obstruction.bBlockingHit && Obstruction.GetComponent() != Mesh &&
             Obstruction.Distance + 4 < FVector::Dist(Eye, Contact)) continue;
-        const bool bLocker = MatchesFurniture(Mesh->GetStaticMesh()->GetName(), HideLockers);
+        const bool bLocker = Mesh->GetOwner()->ActorHasTag(HideLockerTag);
         const FVector Origin = Character.GetActorLocation();
         const float Floor = Origin.Z - Character.GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
         FVector Outward = (Origin - Box.GetCenter()).GetSafeNormal2D();
@@ -1350,6 +1370,32 @@ TOptional<UAirportDoorInput::FHidePosition> UAirportDoorInput::FindHidePosition(
         if (bLocker)
         {
             if (FMath::Abs(Normal.Z) > .5 || Box.GetSize().Z < 95) continue;
+            TArray<AActor*> Attached;
+            Mesh->GetOwner()->GetAttachedActors(Attached);
+            if (AActor** DoorActor = Attached.FindByPredicate([](const AActor* Actor)
+                { return Actor && Actor->ActorHasTag(LockerDoorsTag); }))
+            {
+                AAirportDoor* Doors = Cast<AAirportDoor>(*DoorActor);
+                if (!Doors || Doors->Leaves.Num() != 2) continue;
+                const FVector Front = -Mesh->GetRightVector().GetSafeNormal2D();
+                const FVector Opening = (Doors->Leaves[0].BoxCenter + Doors->Leaves[1].BoxCenter) * .5;
+                if (FVector::DotProduct(Origin - Opening, Front) < 36 ||
+                    Doors->AimDistance(Eye, Aim, 195.f) >= 195.f) continue;
+
+                FVector Inside = Opening - Front * LockerPeekEyeDepth;
+                Inside.Z = Floor + 127;
+                FCollisionQueryParams PathQuery(SCENE_QUERY_STAT(LockerEntry), true, &Character);
+                PathQuery.AddIgnoredActor(Mesh->GetOwner());
+                PathQuery.AddIgnoredActor(Doors);
+                const FVector Foot(Origin.X, Origin.Y, Floor + 45);
+                const FVector Threshold(Inside.X, Inside.Y, Foot.Z);
+                if (!GetWorld()->SweepTestByChannel(Foot, Threshold, FQuat::Identity, ECC_Pawn,
+                    FCollisionShape::MakeSphere(27), PathQuery))
+                {
+                    return FHidePosition{Inside, Front, true, Doors};
+                }
+                continue;
+            }
             Outward = Normal.GetSafeNormal2D();
             Viewpoint = Contact + Outward * 15;
             Viewpoint.Z = FMath::Clamp(Floor + 120., Box.Min.Z + 15, Box.Max.Z - 12);
@@ -1371,7 +1417,9 @@ TOptional<UAirportDoorInput::FHidePosition> UAirportDoorInput::FindHidePosition(
 
 void UAirportDoorInput::EnterHiding(ACharacter& Character, const FHidePosition& Position)
 {
-    const auto& [Viewpoint, Outward, bLocker] = Position;
+    const FVector& Viewpoint = Position.Viewpoint;
+    const FVector& Outward = Position.Outward;
+    const bool bLocker = Position.bLocker;
     const FVector Origin = Character.GetActorLocation();
     auto* Movement = Character.GetCharacterMovement();
     auto* Camera = Character.FindComponentByClass<UCameraComponent>();
@@ -1403,24 +1451,12 @@ void UAirportDoorInput::EnterHiding(ACharacter& Character, const FHidePosition& 
     Camera->SetWorldLocation(Viewpoint);
     Character.Tags.AddUnique(bLocker ? FName(TEXT("HiddenInLocker")) : FName(TEXT("HiddenUnderDesk")));
     bHiding = true;
-    UpdateFlashlightVisibility();
+    if (bLocker) SetFlashlightOn(false);
+    else UpdateFlashlightVisibility();
     CancelEntrance();
     if (bLocker && GEngine && GEngine->GameViewport)
     {
-        // A low, diffuse fill keeps nearby shapes readable through the door opening.
-        USpotLightComponent* Fill = NewObject<USpotLightComponent>(&Character);
-        Fill->SetupAttachment(Camera);
-        Fill->SetMobility(EComponentMobility::Movable);
-        Fill->SetIntensityUnits(ELightUnits::Candelas);
-        Fill->SetIntensity(12.f);
-        Fill->SetLightColor(FLinearColor(.76f, .83f, 1.f));
-        Fill->SetInnerConeAngle(30.f);
-        Fill->SetOuterConeAngle(55.f);
-        Fill->SetAttenuationRadius(520.f);
-        Fill->SetIndirectLightingIntensity(0.f);
-        Fill->SetSpecularScale(0.f);
-        Fill->RegisterComponent();
-        LockerViewFill = Fill;
+        AddLockerViewFill(Character, *Camera);
 
         if (!LockerDoorTexture)
         {
@@ -1437,43 +1473,166 @@ void UAirportDoorInput::EnterHiding(ACharacter& Character, const FHidePosition& 
     }
 }
 
+void UAirportDoorInput::AddLockerViewFill(ACharacter& Character, UCameraComponent& Camera)
+{
+    const bool bPhysicalDoors = ActiveLockerDoors.IsValid();
+    USpotLightComponent* Fill = NewObject<USpotLightComponent>(&Character);
+    Fill->SetMobility(EComponentMobility::Movable);
+    if (bPhysicalDoors)
+    {
+        // Put the soft fill just beyond the door edges so the close steel stays dark.
+        Fill->SetWorldLocationAndRotation(LockerInterior + LockerOutward * 48, LockerOutward.Rotation());
+    }
+    else
+    {
+        Fill->SetupAttachment(&Camera);
+    }
+    Fill->SetIntensityUnits(ELightUnits::Candelas);
+    Fill->SetIntensity(bPhysicalDoors ? 10.f : 12.f);
+    Fill->SetLightColor(FLinearColor(.76f, .83f, 1.f));
+    Fill->SetInnerConeAngle(bPhysicalDoors ? 48.f : 30.f);
+    Fill->SetOuterConeAngle(bPhysicalDoors ? 78.f : 55.f);
+    Fill->SetAttenuationRadius(520.f);
+    Fill->SetIndirectLightingIntensity(0.f);
+    Fill->SetSpecularScale(0.f);
+    Fill->RegisterComponent();
+    LockerViewFill = Fill;
+}
+
+void UAirportDoorInput::BeginLockerEntry(ACharacter& Character, const FHidePosition& Position)
+{
+    UCameraComponent* Camera = PlayerCamera.Get();
+    if (!Camera || !Controller.IsValid()) return;
+    HideReturn = Character.GetActorLocation();
+    PreviousPawnRotation = Character.GetActorQuat();
+    PreviousFacing = Controller->GetControlRotation();
+    PreviousCameraOffset = BaseCameraRelativeLocation;
+    LockerExteriorEye = Camera->GetComponentLocation();
+    LockerInterior = Position.Viewpoint;
+    LockerOutward = Position.Outward;
+    Character.GetCharacterMovement()->StopMovementImmediately();
+    Character.GetCharacterMovement()->DisableMovement();
+    Controller->SetIgnoreLookInput(true);
+    ActiveLockerDoors = Position.Doors;
+    LockerTransition = ELockerTransition::OpenForEntry;
+    bHiding = true;
+    SetFlashlightOn(false);
+    CancelEntrance();
+    Position.Doors->SetOpening(true);
+}
+
+void UAirportDoorInput::BeginLockerExit()
+{
+    ACharacter* Character = Cast<ACharacter>(LastPawn.Get());
+    if (!Character || !Controller.IsValid()) return;
+    const TOptional<FVector> Exit = FindHideExit(*Character);
+    if (!Exit) return;
+    LockerExit = *Exit;
+    LockerTransition = ELockerTransition::OpenForExit;
+    Controller->SetIgnoreLookInput(true);
+    ActiveLockerDoors->SetOpening(true);
+}
+
+void UAirportDoorInput::TickLockerTransition(float DeltaSeconds)
+{
+    AAirportDoor* Doors = ActiveLockerDoors.Get();
+    ACharacter* Character = Cast<ACharacter>(LastPawn.Get());
+    UCameraComponent* Camera = PlayerCamera.Get();
+    if (!Doors || !Character || !Camera || !Controller.IsValid())
+    {
+        LeaveHiding(true);
+        return;
+    }
+    if (LockerTransition == ELockerTransition::OpenForEntry || LockerTransition == ELockerTransition::OpenForExit)
+    {
+        if (!Doors->IsFullyOpen()) return;
+        if (LockerTransition == ELockerTransition::OpenForEntry)
+        {
+            Character->SetActorEnableCollision(false);
+            LockerTransition = ELockerTransition::Enter;
+        }
+        else
+        {
+            const TOptional<FVector> Exit = FindHideExit(*Character);
+            if (!Exit)
+            {
+                Doors->SetOpening(false, LockerPeekProgress);
+                LockerTransition = ELockerTransition::None;
+                Controller->SetIgnoreLookInput(false);
+                return;
+            }
+            LockerExit = *Exit;
+            LockerTransition = ELockerTransition::Exit;
+            PreviousFacing = Controller->GetControlRotation();
+        }
+        LockerTravelTime = 0.f;
+    }
+
+    const bool bEntering = LockerTransition == ELockerTransition::Enter;
+    LockerTravelTime += DeltaSeconds;
+    const float Time = FMath::Clamp(LockerTravelTime / .55f, 0.f, 1.f);
+    const float Alpha = FMath::SmoothStep(0.f, 1.f, Time);
+    const FVector ExteriorBody = bEntering ? HideReturn : LockerExit;
+    const FRotator Outward = LockerOutward.Rotation();
+    const FVector EyeOffset = LockerExteriorEye - HideReturn;
+    const FVector ExteriorEye = ExteriorBody + (bEntering ? EyeOffset :
+        FRotator(0, Outward.Yaw - PreviousPawnRotation.Rotator().Yaw, 0).RotateVector(EyeOffset));
+    const FVector InteriorBody(LockerInterior.X, LockerInterior.Y, HideReturn.Z);
+    const float Inside = bEntering ? Alpha : 1.f - Alpha;
+    const float Turn = FMath::SmoothStep(0.f, 1.f, bEntering ? FMath::Clamp((Time - .30f) / .70f, 0.f, 1.f) : Time);
+    const FRotator Facing = FQuat::Slerp(PreviousFacing.Quaternion(), Outward.Quaternion(), Turn).Rotator();
+    Character->SetActorLocationAndRotation(FMath::Lerp(ExteriorBody, InteriorBody, Inside),
+        FRotator(0, Facing.Yaw, 0), false, nullptr, ETeleportType::TeleportPhysics);
+    Controller->SetControlRotation(Facing);
+    Camera->SetWorldLocation(FMath::Lerp(ExteriorEye, LockerInterior, Inside));
+    if (Time < 1.f) return;
+
+    if (bEntering)
+    {
+        Character->Tags.AddUnique(TEXT("HiddenInLocker"));
+        AddLockerViewFill(*Character, *Camera);
+        Doors->SetOpening(false, LockerPeekProgress);
+        LockerTransition = ELockerTransition::None;
+        Controller->SetIgnoreLookInput(false);
+    }
+    else
+    {
+        HideReturn = LockerExit;
+        PreviousFacing = Outward;
+        PreviousPawnRotation = Outward.Quaternion();
+        LeaveHiding(true);
+    }
+}
+
+TOptional<FVector> UAirportDoorInput::FindHideExit(const ACharacter& Character) const
+{
+    const UCapsuleComponent* Capsule = Character.GetCapsuleComponent();
+    if (!Capsule) return HideReturn;
+    const FCollisionQueryParams Query(SCENE_QUERY_STAT(HideExit), false, &Character);
+    const FCollisionShape Shape = FCollisionShape::MakeCapsule(
+        Capsule->GetScaledCapsuleRadius(), FMath::Max(1.f, Capsule->GetScaledCapsuleHalfHeight() - 1.f));
+    const FVector Direction = ActiveLockerDoors.IsValid() ? LockerOutward : PreviousFacing.Vector();
+    for (const FVector& Offset : { FVector::ZeroVector, FVector(0, 0, 12), Direction * 25.f, -Direction * 25.f })
+    {
+        const FVector Candidate = HideReturn + Offset;
+        if (!GetWorld()->OverlapBlockingTestByChannel(Candidate, FQuat::Identity, ECC_Pawn, Shape, Query))
+            return Candidate;
+    }
+    if (GEngine) GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::Yellow, TEXT("출구가 막혀 있어 나갈 수 없습니다."));
+    return {};
+}
+
 void UAirportDoorInput::LeaveHiding(bool bForce)
 {
     if (!bHiding) return;
     if (auto* Character = Cast<ACharacter>(LastPawn.Get()))
     {
-        auto* Capsule = Character->GetCapsuleComponent();
         FVector ExitLocation = HideReturn;
-        if (!bForce && Capsule)
+        if (!bForce)
         {
-            const FCollisionQueryParams Query(SCENE_QUERY_STAT(HideExit), false, Character);
-            const FCollisionShape Shape = FCollisionShape::MakeCapsule(
-                Capsule->GetScaledCapsuleRadius(), FMath::Max(1.f, Capsule->GetScaledCapsuleHalfHeight() - 1.f));
-            const FVector Offsets[] = {
-                FVector::ZeroVector,
-                FVector(0.f, 0.f, 12.f),
-                PreviousFacing.Vector() * 25.f,
-                -PreviousFacing.Vector() * 25.f
-            };
-            bool bFoundSpot = false;
-            for (const FVector& Offset : Offsets)
-            {
-                const FVector Candidate = HideReturn + Offset;
-                if (!GetWorld()->OverlapBlockingTestByChannel(Candidate, FQuat::Identity, ECC_Pawn, Shape, Query))
-                {
-                    ExitLocation = Candidate;
-                    bFoundSpot = true;
-                    break;
-                }
-            }
-            if (!bFoundSpot)
-            {
-                if (GEngine)
-                {
-                    GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::Yellow, TEXT("출구가 막혀 있어 나갈 수 없습니다."));
-                }
-                return;
-            }
+            const TOptional<FVector> Exit = FindHideExit(*Character);
+            if (!Exit) return;
+            ExitLocation = *Exit;
         }
         Character->SetActorLocationAndRotation(ExitLocation, PreviousPawnRotation, false, nullptr, ETeleportType::TeleportPhysics);
         CameraSmoothZOffset = 0.f;
@@ -1494,6 +1653,10 @@ void UAirportDoorInput::LeaveHiding(bool bForce)
         Fill->DestroyComponent();
     }
     LockerViewFill.Reset();
+    if (AAirportDoor* Doors = ActiveLockerDoors.Get()) Doors->SetOpening(false);
+    ActiveLockerDoors.Reset();
+    if (LockerTransition != ELockerTransition::None && Controller.IsValid()) Controller->SetIgnoreLookInput(false);
+    LockerTransition = ELockerTransition::None;
     bHiding = false;
     UpdateFlashlightVisibility();
 }
@@ -1641,6 +1804,82 @@ void UAirportDoorInput::ToggleInventory()
     SetInteractionPrompt();
 }
 
+void UAirportDoorInput::OnWorldBeginPlay(UWorld& InWorld)
+{
+    Super::OnWorldBeginPlay(InWorld);
+    const TArray<FString> Names = {TEXT("parts_case"), TEXT("oil_can"), TEXT("cable"), TEXT("rag"),
+        TEXT("wrench"), TEXT("screwdriver"), TEXT("tape"), TEXT("file_bundle"), TEXT("paperwork"),
+        TEXT("radio"), TEXT("small_carton"), TEXT("pencil")};
+    const TArray<int32> Maintenance = {0, 1, 2, 3, 4, 5, 6, 9, 10};
+    const TArray<int32> Staff = {2, 3, 6, 7, 8, 9, 10, 11};
+    TArray<UStaticMesh*> Meshes;
+    TSet<uint32> UsedSets;
+    FRandomStream Random;
+    Random.GenerateNewSeed();
+    for (TActorIterator<AStaticMeshActor> It(&InWorld); It; ++It)
+    {
+        AStaticMeshActor* Cabinet = *It;
+        if (!Cabinet->ActorHasTag(TEXT("SearchClutter"))) continue;
+        UStaticMeshComponent* Original = Cabinet->GetStaticMeshComponent();
+        const FString Layout = GetNameSafe(Original->GetStaticMesh());
+        const bool bTall = Layout.StartsWith(TEXT("SM_LockerClutter_Vent"));
+        if (!bTall && !Layout.StartsWith(TEXT("SM_LockerClutter_Staff")) && Layout != TEXT("SM_LockerClutter_D14")) continue;
+        if (Meshes.IsEmpty())
+        {
+            for (const FString& Name : Names)
+            {
+                const FString Path = TEXT("/Game/Airport/Current/SearchFurniture/IndividualProps/SM_Prop_") + Name;
+                UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *Path);
+                if (!ensure(Mesh)) return;
+                Meshes.Add(Mesh);
+            }
+        }
+        // Leave the entire potential recovery-item shelf clear in the two quest cabinets.
+        const FVector Origin = Cabinet->GetActorLocation();
+        const bool bReserveFloor = Origin.Equals(FVector(2249.1,77.14,8.72), 1);
+        const bool bReserveShelf = Origin.Equals(FVector(34.83,1712,8.72), 1);
+        const double Shelf = bTall ? 174.1 : 130.67;
+        TArray<FVector> Slots = {FVector(-9,-8,0), FVector(9,8,0), FVector(0,0,Shelf)};
+        if (bReserveFloor || bReserveShelf)
+        {
+            const double Z = bReserveFloor ? Shelf : 0;
+            Slots = {FVector(-9,-8,Z), FVector(9,8,Z)};
+        }
+        const TArray<int32>& Pool = bTall ? Maintenance : Staff;
+        TArray<int32> Picks;
+        uint32 Mask = 0;
+        for (int32 Attempt = 0; Attempt < 128; ++Attempt)
+        {
+            TArray<int32> Candidates = Pool;
+            Picks.Reset();
+            Mask = 0;
+            for (int32 Slot = 0; Slot < Slots.Num(); ++Slot)
+            {
+                const int32 Index = Random.RandRange(0, Candidates.Num()-1);
+                Picks.Add(Candidates[Index]);
+                Mask |= 1u << Candidates[Index];
+                Candidates.RemoveAtSwap(Index);
+            }
+            if (!UsedSets.Contains(Mask)) break;
+        }
+        UsedSets.Add(Mask);
+        Original->SetVisibility(false);
+        for (int32 Slot = 0; Slot < Slots.Num(); ++Slot)
+        {
+            UStaticMeshComponent* Prop = NewObject<UStaticMeshComponent>(Cabinet);
+            Prop->SetupAttachment(Original);
+            Prop->SetMobility(EComponentMobility::Movable);
+            Prop->SetStaticMesh(Meshes[Picks[Slot]]);
+            Prop->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Prop->SetCanEverAffectNavigation(false);
+            Prop->SetRelativeLocation(Slots[Slot]);
+            Prop->SetRelativeRotation(FRotator(0, Random.FRandRange(-6,6), 0));
+            Cabinet->AddInstanceComponent(Prop);
+            Prop->RegisterComponent();
+        }
+    }
+}
+
 void UAirportDoorInput::StartRecovery()
 {
     const bool Book = FMath::RandBool();
@@ -1653,7 +1892,7 @@ void UAirportDoorInput::StartRecovery()
          Maintenance?FVector(2237,88,8.73):FVector(26,1701,139.38),
          Maintenance?FVector(2222,77,127):FVector(61,1712,97),false},
         {Swap?TEXT("Badge"):TEXT("Tag"),Swap?TEXT("직원증"):TEXT("수하물표"),TEXT(""),
-         FVector(1965,-361,61.18),FVector(1966,-372,63),true},
+         FVector(1848,-211,61.18),FVector(1849,-222,63),true},
         {Swap?TEXT("Tag"):TEXT("Badge"),Swap?TEXT("수하물표"):TEXT("직원증"),TEXT(""),
          FVector(1474,1074,67.95),FVector(1485,1082,75),true}
     };

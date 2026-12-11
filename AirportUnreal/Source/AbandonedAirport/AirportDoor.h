@@ -82,6 +82,8 @@ public:
 
     bool IsExteriorSide(const FVector& Position) const;
     bool IsOpening() const { return bOpening; }
+    bool IsFullyOpen() const { return bOpening && Progress >= 1.f; }
+    void SetOpening(bool bOpen, float InRestProgress = 0.f);
     void Toggle(const FVector& Eye, const FVector& Aim);
     float AimDistance(const FVector& Start, const FVector& Direction, float Range) const;
 
@@ -95,6 +97,7 @@ private:
     void ApplyMotion(float Alpha);
 
     float Progress = 0;
+    float RestProgress = 0;
     bool bOpening = false;
     bool bWaitingForPawnClear = false;
 };
@@ -105,6 +108,7 @@ class UAirportDoorInput : public UTickableWorldSubsystem
     GENERATED_BODY()
 
 public:
+    virtual void OnWorldBeginPlay(UWorld& InWorld) override;
     virtual void Tick(float DeltaSeconds) override;
     virtual TStatId GetStatId() const override;
     virtual void Deinitialize() override;
@@ -177,10 +181,16 @@ private:
         FVector Viewpoint;
         FVector Outward;
         bool bLocker;
+        AAirportDoor* Doors = nullptr;
     };
     TOptional<FHidePosition> FindHidePosition(class ACharacter& Character, const FVector& Eye, const FVector& Aim);
     void EnterHiding(class ACharacter& Character, const FHidePosition& Position);
     void LeaveHiding(bool bForce);
+    void BeginLockerEntry(class ACharacter& Character, const FHidePosition& Position);
+    void BeginLockerExit();
+    void TickLockerTransition(float DeltaSeconds);
+    TOptional<FVector> FindHideExit(const class ACharacter& Character) const;
+    void AddLockerViewFill(class ACharacter& Character, UCameraComponent& Camera);
     void CacheHideFurniture();
     TArray<TWeakObjectPtr<UStaticMeshComponent>> HideFurniture;
     bool bFurnitureCached = false;
@@ -192,7 +202,16 @@ private:
     UPROPERTY(Transient)
     TObjectPtr<class UTexture2D> LockerDoorTexture;
     TWeakObjectPtr<class USpotLightComponent> LockerViewFill;
+    enum class ELockerTransition { None, OpenForEntry, Enter, OpenForExit, Exit };
+    ELockerTransition LockerTransition = ELockerTransition::None;
+    TWeakObjectPtr<AAirportDoor> ActiveLockerDoors;
+    FVector LockerInterior;
+    FVector LockerExteriorEye;
+    FVector LockerOutward;
+    FVector LockerExit;
+    float LockerTravelTime = 0.f;
     void ToggleFlashlight();
+    void SetFlashlightOn(bool bOn);
     void UpdateFlashlightVisibility();
     void StartJump();
     void StopJump();
