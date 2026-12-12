@@ -1,5 +1,10 @@
 
 #include "AirportIntroTruck.h"
+#include "AirportDoor.h"
+#include "AirportAtmosphere.h"
+#include "Components/AudioComponent.h"
+#include "MainSystem/LostAndFoundGameState.h"
+#include "Materials/MaterialInterface.h"
 
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
@@ -9,13 +14,17 @@
 #include "Components/SplineComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/AssetManager.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StreamableManager.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
+#include "Misc/Paths.h"
 #include "Styling/CoreStyle.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/SBoxPanel.h"
@@ -156,6 +165,25 @@ void AAirportIntroTruck::BeginPlay()
     }
     SetActorLocationAndRotation(FVector(Start.X, Start.Y, Ground + AirportIntro::ChassisHeight),
         Route->GetRotationAtDistanceAlongSpline(0, ESplineCoordinateSpace::World), false, nullptr, ETeleportType::TeleportPhysics);
+
+    EngineSound = AirportAudio::Attach(GetRootComponent(), TEXT("TruckEngine"), .55f);
+
+    TArray<FSoftObjectPath> ClipboardAssets = {
+        FSoftObjectPath(TEXT("/Engine/BasicShapes/Cube.Cube")),
+        FSoftObjectPath(TEXT("/Game/Airport/Current/BaggageSorting/Instances/MI_BS_PlatedMetal.MI_BS_PlatedMetal")),
+        FSoftObjectPath(TEXT("/Game/Airport/Current/BaggageSorting/Instances/MI_BS_PaperTag.MI_BS_PaperTag"))
+    };
+    TWeakObjectPtr<AAirportIntroTruck> WeakThis(this);
+    ClipboardPreloadHandle = UAssetManager::GetStreamableManager().RequestAsyncLoad(
+        ClipboardAssets,
+        FStreamableDelegate::CreateLambda([WeakThis]()
+        {
+            AAirportIntroTruck* Self = WeakThis.Get();
+            if (!Self) return;
+            Self->PreloadedCubeMesh = Cast<UStaticMesh>(FSoftObjectPath(TEXT("/Engine/BasicShapes/Cube.Cube")).ResolveObject());
+            Self->PreloadedMetalMat = Cast<UMaterialInterface>(FSoftObjectPath(TEXT("/Game/Airport/Current/BaggageSorting/Instances/MI_BS_PlatedMetal.MI_BS_PlatedMetal")).ResolveObject());
+            Self->PreloadedPaperMat = Cast<UMaterialInterface>(FSoftObjectPath(TEXT("/Game/Airport/Current/BaggageSorting/Instances/MI_BS_PaperTag.MI_BS_PaperTag")).ResolveObject());
+        }));
 }
 
 void AAirportIntroTruck::Tick(float DeltaSeconds)
@@ -184,6 +212,7 @@ void AAirportIntroTruck::Tick(float DeltaSeconds)
     if (!Player || Player->GetPawn() != this || bHasExited)
     {
         HidePrompt();
+        if (UAudioComponent* Engine = EngineSound.Get()) Engine->FadeOut(1.6f, 0.f);
         SetActorTickEnabled(false);
         return;
     }
@@ -198,7 +227,7 @@ void AAirportIntroTruck::Tick(float DeltaSeconds)
         SetDriveInput(Drive, Steering, bBrake);
         bWasEmpty = Drive == 0 && Steering == 0 && !bBrake;
     }
-    const float Duration = FMath::Min(DeltaSeconds, .5f);
+    const float Duration = FMath::Min(DeltaSeconds, .1f);
     DriveTime += Duration;
     for (float TimeLeft = Duration; TimeLeft > UE_KINDA_SMALL_NUMBER;)
     {
@@ -207,8 +236,14 @@ void AAirportIntroTruck::Tick(float DeltaSeconds)
         TimeLeft -= Step;
     }
     UpdateCab(DeltaSeconds);
+    if (UAudioComponent* Engine = EngineSound.Get()) Engine->SetPitchMultiplier(FMath::GetMappedRangeValueClamped(FVector2D(0.f, 900.f), FVector2D(.82f, 1.35f), FMath::Abs(Speed)));
     if (bAutomaticArrival)
     {
+        if (ArrivalTime == 0.f && (Player->WasInputKeyJustPressed(EKeys::SpaceBar) || Player->WasInputKeyJustPressed(EKeys::Enter)))
+        {
+            SkipIntro();
+            return;
+        }
         UpdateArrival(Duration);
         return;
     }
@@ -260,6 +295,7 @@ void AAirportIntroTruck::TakeDriverSeat(APlayerController& Player, ACharacter& C
         {
             Camera->StartCameraFade(1.f, 0.f, 1.1f, FLinearColor::Black, false);
         }
+        ShowPrompt();
         UE_LOG(LogTemp, Display, TEXT("Airport intro: automatic departure"));
     }
     else
@@ -440,9 +476,12 @@ void AAirportIntroTruck::UpdateArrival(float DeltaSeconds)
     ArrivalTime += DeltaSeconds;
     if (PreviousTime < ArrivalHold && ArrivalTime >= ArrivalHold)
     {
-        if (APlayerCameraManager* Camera = Driver->PlayerCameraManager)
+        if (APlayerController* DriverController = Driver.Get())
         {
-            Camera->StartCameraFade(0.f, 1.f, ArrivalFade, FLinearColor::Black, false, true);
+            if (APlayerCameraManager* Camera = DriverController->PlayerCameraManager)
+            {
+                Camera->StartCameraFade(0.f, 1.f, ArrivalFade, FLinearColor::Black, false, true);
+            }
         }
         UE_LOG(LogTemp, Display, TEXT("Airport intro: %s after %.1f s (%.0f/%.0f cm)"),
             bParked ? TEXT("parked at terminal") : TEXT("recovering to entrance"),
@@ -452,6 +491,31 @@ void AAirportIntroTruck::UpdateArrival(float DeltaSeconds)
     {
         ExitTruck();
     }
+}
+
+void AAirportIntroTruck::SkipIntro()
+{
+    using namespace AirportIntro;
+    const float RouteLength = Route->GetSplineLength();
+    Distance = RouteLength;
+    Speed = 0.f;
+    FVector EndPos = Route->GetLocationAtDistanceAlongSpline(RouteLength, ESplineCoordinateSpace::World);
+    FRotator EndRot = Route->GetRotationAtDistanceAlongSpline(RouteLength, ESplineCoordinateSpace::World);
+    EndRot.Pitch = 0.f;
+    EndRot.Roll = 0.f;
+    float Ground = EndPos.Z;
+    if (ResolveGround(EndPos, Ground))
+    {
+        EndPos.Z = Ground + ChassisHeight;
+    }
+    else
+    {
+        EndPos.Z = GetActorLocation().Z;
+    }
+    SetActorLocationAndRotation(EndPos, EndRot, false, nullptr, ETeleportType::TeleportPhysics);
+    ArrivalTime = ArrivalHold + ArrivalFade + .05f;
+    UE_LOG(LogTemp, Display, TEXT("Airport intro: skipped by player"));
+    ExitTruck();
 }
 
 bool AAirportIntroTruck::CanExitTruck() const
@@ -486,6 +550,8 @@ bool AAirportIntroTruck::FindExit(FVector& Exit) const
         Capsule->GetScaledCapsuleRadius(), Capsule->GetScaledCapsuleHalfHeight());
 
     const FVector EntranceSpots[] = {
+        GetActorTransform().TransformPosition(FVector(160, 252, 0)),
+        GetActorTransform().TransformPosition(FVector(200, 248, 0)),
         AirportIntro::FallbackExit,
         AirportIntro::FallbackExit + FVector(-90, 0, 0),
         AirportIntro::FallbackExit + FVector(-60, 85, 0)
@@ -543,7 +609,38 @@ bool AAirportIntroTruck::ExitTruck()
     Character->SetActorHiddenInGame(false);
     Character->SetActorEnableCollision(true);
     Player->Possess(Character);
-    Player->SetControlRotation(Facing);
+    UStaticMesh* Cube = PreloadedCubeMesh ? PreloadedCubeMesh.Get()
+        : LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+    UMaterialInterface* MetalMat = PreloadedMetalMat ? PreloadedMetalMat.Get()
+        : LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Airport/Current/BaggageSorting/Instances/MI_BS_PlatedMetal"));
+    UMaterialInterface* PaperMat = PreloadedPaperMat ? PreloadedPaperMat.Get()
+        : LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Airport/Current/BaggageSorting/Instances/MI_BS_PaperTag"));
+    auto Plate = [&](FVector Position, FVector Size, UMaterialInterface* Material)
+    {
+        auto* Mesh = NewObject<UStaticMeshComponent>(this);
+        Mesh->SetupAttachment(Chassis);
+        Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Mesh->SetStaticMesh(Cube);
+        Mesh->SetRelativeLocation(Position);
+        Mesh->SetRelativeScale3D(Size / 100.f);
+        if (Material)
+        {
+            Mesh->SetMaterial(0, Material);
+        }
+        Mesh->RegisterComponent();
+        return Mesh;
+    };
+    Plate(FVector(160,126,6), FVector(37,4,48), MetalMat);
+    auto* Sheet = Plate(FVector(160,128.5,6), FVector(32,0.7,42), PaperMat);
+    Plate(FVector(160,129.2,25), FVector(13,1.3,3), MetalMat);
+    if (UAirportDoorInput* DoorInput = GetWorld()->GetSubsystem<UAirportDoorInput>())
+    {
+        DoorInput->RegisterOrderSheet(Sheet);
+    }
+    if (Sheet)
+    {
+        Player->SetControlRotation((Sheet->GetComponentLocation()-Character->GetPawnViewLocation()).Rotation());
+    }
     if (bAutomaticArrival)
     {
         if (APlayerCameraManager* Camera = Player->PlayerCameraManager)
@@ -559,11 +656,19 @@ bool AAirportIntroTruck::ExitTruck()
         Lamp->SetVisibility(false);
     }
     HidePrompt();
+    if (ALostAndFoundGameState* LOFGameState = GetWorld()->GetGameState<ALostAndFoundGameState>())
+    {
+        LOFGameState->StartHazards();
+    }
     return true;
 }
 
 FText AAirportIntroTruck::Prompt() const
 {
+    if (bAutomaticArrival)
+    {
+        return LOCTEXT("AutoArrival", "폐공항 진입 중");
+    }
     if (bCanStepOut)
     {
         return LOCTEXT("Parked", "PARKED  ·  E  Exit truck");
@@ -580,6 +685,10 @@ FText AAirportIntroTruck::Prompt() const
 
 FText AAirportIntroTruck::ControlsPrompt() const
 {
+    if (bAutomaticArrival)
+    {
+        return LOCTEXT("SkipIntro", "Space / Enter   건너뛰기");
+    }
     return bCanStepOut
         ? LOCTEXT("Walk", "Follow the marked walkway to the terminal.")
         : LOCTEXT("Controls", "W / S   Drive     A / D   Steer     Space   Brake");
@@ -587,10 +696,12 @@ FText AAirportIntroTruck::ControlsPrompt() const
 
 void AAirportIntroTruck::ShowPrompt()
 {
-    if (!GEngine || !GEngine->GameViewport || Overlay.IsValid())
+    if (!GEngine->GameViewport || Overlay.IsValid())
     {
         return;
     }
+    static const auto Font = MakeShared<FCompositeFont>(NAME_None,
+        FPaths::ProjectContentDir() / TEXT("AirportMenuUI/MenuSans.ttf"), EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
     Overlay = SNew(SOverlay)
         + SOverlay::Slot()
         .HAlign(HAlign_Center)
@@ -598,20 +709,21 @@ void AAirportIntroTruck::ShowPrompt()
         .Padding(FMargin(0, 0, 0, 32))
         [
             SNew(SBorder)
-            .BorderBackgroundColor(FLinearColor(.035f, .055f, .060f, .89f))
+            .BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+            .BorderBackgroundColor(FLinearColor(.012f,.018f,.019f))
             .Padding(FMargin(18, 9))
             [
                 SNew(SVerticalBox)
                 + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
                 [
-                    SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Bold", 15))
+                    SNew(STextBlock).Font(FSlateFontInfo(Font, 15))
                         .ColorAndOpacity(FLinearColor(.91f, .93f, .87f))
                         .Text(TAttribute<FText>::Create(TAttribute<FText>::FGetter::CreateUObject(this, &AAirportIntroTruck::Prompt)))
                 ]
                 + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 4, 0, 0)
                 [
-                    SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Regular", 11))
-                        .ColorAndOpacity(FLinearColor(.71f, .78f, .79f))
+                    SNew(STextBlock).Font(FSlateFontInfo(Font, 14))
+                        .ColorAndOpacity(FLinearColor(.91f,.70f,.43f))
                         .Text(TAttribute<FText>::Create(TAttribute<FText>::FGetter::CreateUObject(this, &AAirportIntroTruck::ControlsPrompt)))
                 ]
             ]
@@ -621,7 +733,7 @@ void AAirportIntroTruck::ShowPrompt()
 
 void AAirportIntroTruck::HidePrompt()
 {
-    if (Overlay.IsValid() && GEngine && GEngine->GameViewport)
+    if (Overlay.IsValid() && GEngine->GameViewport)
     {
         GEngine->GameViewport->RemoveViewportWidgetContent(Overlay.ToSharedRef());
     }
@@ -630,8 +742,22 @@ void AAirportIntroTruck::HidePrompt()
 
 void AAirportIntroTruck::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+    if (ClipboardPreloadHandle.IsValid())
+    {
+        ClipboardPreloadHandle->ReleaseHandle();
+        ClipboardPreloadHandle.Reset();
+    }
+    if (bHasStarted && !bHasExited)
+    {
+        if (ACharacter* Character = WalkingCharacter.Get())
+        {
+            Character->SetActorHiddenInGame(false);
+            Character->SetActorEnableCollision(true);
+        }
+    }
     HidePrompt();
     Super::EndPlay(EndPlayReason);
 }
 
 #undef LOCTEXT_NAMESPACE
+

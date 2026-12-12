@@ -12,8 +12,11 @@ class UCameraComponent;
 class UPrimitiveComponent;
 class USplineComponent;
 class USpotLightComponent;
+class UStaticMesh;
 class UStaticMeshComponent;
+class UMaterialInterface;
 class SWidget;
+struct FStreamableHandle;
 
 UCLASS()
 class ABANDONEDAIRPORT_API AAirportIntroTruck : public APawn
@@ -68,6 +71,7 @@ private:
     void MoveTruck(float DeltaSeconds);
     void UpdateCab(float DeltaSeconds);
     void UpdateArrival(float DeltaSeconds);
+    void SkipIntro();
     bool ResolveGround(const FVector& Position, float& Height) const;
     bool FindExit(FVector& Exit) const;
     void ShowPrompt();
@@ -87,9 +91,21 @@ private:
     UPROPERTY()
     TArray<TObjectPtr<USpotLightComponent>> Headlights;
 
+    UPROPERTY(Transient)
+    TObjectPtr<UStaticMesh> PreloadedCubeMesh;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UMaterialInterface> PreloadedMetalMat;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UMaterialInterface> PreloadedPaperMat;
+
+    TSharedPtr<FStreamableHandle> ClipboardPreloadHandle;
+
     TWeakObjectPtr<ACharacter> WalkingCharacter;
     TWeakObjectPtr<APlayerController> Driver;
     TSharedPtr<SWidget> Overlay;
+    TWeakObjectPtr<class UAudioComponent> EngineSound;
 
     float Distance = 0.f;
     float Speed = 0.f;
@@ -112,3 +128,4 @@ private:
     bool bObstructed = false;
     bool bCanStepOut = false;
 };
+

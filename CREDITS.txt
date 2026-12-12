@@ -1,0 +1,42 @@
+출처 및 사용 도구
+================
+"확인 필요"는 만든 사람이나 이용 조건을 아직 확인하지 못한 항목입니다.
+
+[식생 모델 - BlenderKit]
+- Realistic grass clump / 3dhub
+  https://www.blenderkit.com/asset-gallery-detail/6fb05a3f-f141-4b94-8e39-18d19337cc49/
+- Wild Grass Patch 3 / EB Adventure Photoscans
+  https://www.blenderkit.com/asset-gallery-detail/be15a574-a12c-4e1b-abf9-c57be20a8898/
+- Grass Dead Dry Thin / Amanpreet Bajwa
+  https://www.blenderkit.com/asset-gallery-detail/7b105db2-5398-4bae-be0d-4c916b3adf1d/
+- Fern Plant - Sparse Leaves / Ibrohim Toxirov
+  https://www.blenderkit.com/asset-gallery-detail/bb3bf4df-5848-402e-9266-5f25fc89bdb9/
+- Dense Wall Ivy Climber / naman sharma
+  https://www.blenderkit.com/asset-gallery-detail/538125fe-f497-4789-a533-9de21248c2cd/
+
+[캐릭터]
+- Mannequins: Epic Games, Unreal Engine 기본 제공
+- PlayerHazmat (방호복): Tripo AI로 생성한 모델 사용. 사용 요금제와 이용 조건 확인 필요
+- ClothGhost (천 귀신): 출처, 이용 조건 확인 필요
+- TechExpert: 출처, 이용 조건 확인 필요
+
+[글꼴]
+- Noto Sans KR, Noto Serif KR: SIL Open Font License 1.1
+  라이선스 전문: AirportUnreal/Content/AirportMenuUI/Noto*-OFL.txt
+
+[플러그인]
+- FunplayMCP 0.2.0 / FunplayAI, MIT License
+  https://github.com/FunplayAI/funplay-unreal-mcp
+
+[AI 사용]
+- Claude (Anthropic)
+  C++ 코드 작성, 수정, 정리: 정산, 자막, 일시정지(AirportRunFlow),
+  환경음과 전조(AirportAtmosphere), 장비 배치(AirportGearPlacement),
+  귀신 추격과 숨기(LostAndFoundGhostHazard), 손전등, 방호복, UI 등 여러 파일
+  Blender 소품: Props/SovietGear
+  효과음: Airport/Current/Audio (Python으로 합성, 외부 음원 없음)
+- Tripo AI: 방호복 캐릭터 모델
+- 그 밖에 사용한 AI와 사용 범위: 확인 필요
+
+[참고한 기법과 자료]
+- 확인 필요 (강의, 문서, 영상 링크를 여기에 추가)
