@@ -1,0 +1,3308 @@
+{
+  "engine": "5.7.4-51494982+++UE5+Release-5.7",
+  "asset_namespace": "/Game/PlayerHazmat",
+  "animation_fps": 24,
+  "mesh_import_settings": {
+    "yaw_deg": 0,
+    "uniform_scale": 1,
+    "convert_scene": true,
+    "convert_scene_unit": true,
+    "force_front_x_axis": true,
+    "update_skeleton_reference_pose": false,
+    "use_t0_as_ref_pose": false,
+    "import_normals_and_tangents": true,
+    "add_leaf_bones": false
+  },
+  "animation_import_settings": {
+    "yaw_deg": -90.0,
+    "uniform_scale": 1,
+    "force_front_x_axis": true,
+    "custom_sample_rate": 24,
+    "import_mesh": false,
+    "use_existing_skeleton": true
+  },
+  "meshes": {
+    "SK_Player_FullBody": {
+      "names": [
+        "root",
+        "pelvis",
+        "spine_01",
+        "spine_02",
+        "spine_03",
+        "spine_04",
+        "spine_05",
+        "neck_01",
+        "neck_02",
+        "head",
+        "clavicle_l",
+        "upperarm_l",
+        "lowerarm_l",
+        "lowerarm_twist_02_l",
+        "lowerarm_twist_01_l",
+        "hand_l",
+        "index_metacarpal_l",
+        "index_01_l",
+        "index_02_l",
+        "index_03_l",
+        "middle_metacarpal_l",
+        "middle_01_l",
+        "middle_02_l",
+        "middle_03_l",
+        "thumb_01_l",
+        "thumb_02_l",
+        "thumb_03_l",
+        "pinky_metacarpal_l",
+        "pinky_01_l",
+        "pinky_02_l",
+        "pinky_03_l",
+        "ring_metacarpal_l",
+        "ring_01_l",
+        "ring_02_l",
+        "ring_03_l",
+        "upperarm_twist_01_l",
+        "upperarm_twist_02_l",
+        "clavicle_r",
+        "upperarm_r",
+        "lowerarm_r",
+        "lowerarm_twist_02_r",
+        "lowerarm_twist_01_r",
+        "hand_r",
+        "pinky_metacarpal_r",
+        "pinky_01_r",
+        "pinky_02_r",
+        "pinky_03_r",
+        "ring_metacarpal_r",
+        "ring_01_r",
+        "ring_02_r",
+        "ring_03_r",
+        "middle_metacarpal_r",
+        "middle_01_r",
+        "middle_02_r",
+        "middle_03_r",
+        "index_metacarpal_r",
+        "index_01_r",
+        "index_02_r",
+        "index_03_r",
+        "thumb_01_r",
+        "thumb_02_r",
+        "thumb_03_r",
+        "upperarm_twist_01_r",
+        "upperarm_twist_02_r",
+        "thigh_r",
+        "calf_r",
+        "foot_r",
+        "ball_r",
+        "calf_twist_02_r",
+        "calf_twist_01_r",
+        "thigh_twist_01_r",
+        "thigh_twist_02_r",
+        "thigh_l",
+        "calf_l",
+        "foot_l",
+        "ball_l",
+        "calf_twist_02_l",
+        "calf_twist_01_l",
+        "thigh_twist_01_l",
+        "thigh_twist_02_l"
+      ],
+      "bones": 80,
+      "hierarchy": {
+        "root": null,
+        "pelvis": "root",
+        "spine_01": "pelvis",
+        "spine_02": "spine_01",
+        "spine_03": "spine_02",
+        "spine_04": "spine_03",
+        "spine_05": "spine_04",
+        "neck_01": "spine_05",
+        "neck_02": "neck_01",
+        "head": "neck_02",
+        "clavicle_l": "spine_05",
+        "upperarm_l": "clavicle_l",
+        "lowerarm_l": "upperarm_l",
+        "lowerarm_twist_02_l": "lowerarm_l",
+        "lowerarm_twist_01_l": "lowerarm_l",
+        "hand_l": "lowerarm_l",
+        "index_metacarpal_l": "hand_l",
+        "index_01_l": "index_metacarpal_l",
+        "index_02_l": "index_01_l",
+        "index_03_l": "index_02_l",
+        "middle_metacarpal_l": "hand_l",
+        "middle_01_l": "middle_metacarpal_l",
+        "middle_02_l": "middle_01_l",
+        "middle_03_l": "middle_02_l",
+        "thumb_01_l": "hand_l",
+        "thumb_02_l": "thumb_01_l",
+        "thumb_03_l": "thumb_02_l",
+        "pinky_metacarpal_l": "hand_l",
+        "pinky_01_l": "pinky_metacarpal_l",
+        "pinky_02_l": "pinky_01_l",
+        "pinky_03_l": "pinky_02_l",
+        "ring_metacarpal_l": "hand_l",
+        "ring_01_l": "ring_metacarpal_l",
+        "ring_02_l": "ring_01_l",
+        "ring_03_l": "ring_02_l",
+        "upperarm_twist_01_l": "upperarm_l",
+        "upperarm_twist_02_l": "upperarm_l",
+        "clavicle_r": "spine_05",
+        "upperarm_r": "clavicle_r",
+        "lowerarm_r": "upperarm_r",
+        "lowerarm_twist_02_r": "lowerarm_r",
+        "lowerarm_twist_01_r": "lowerarm_r",
+        "hand_r": "lowerarm_r",
+        "pinky_metacarpal_r": "hand_r",
+        "pinky_01_r": "pinky_metacarpal_r",
+        "pinky_02_r": "pinky_01_r",
+        "pinky_03_r": "pinky_02_r",
+        "ring_metacarpal_r": "hand_r",
+        "ring_01_r": "ring_metacarpal_r",
+        "ring_02_r": "ring_01_r",
+        "ring_03_r": "ring_02_r",
+        "middle_metacarpal_r": "hand_r",
+        "middle_01_r": "middle_metacarpal_r",
+        "middle_02_r": "middle_01_r",
+        "middle_03_r": "middle_02_r",
+        "index_metacarpal_r": "hand_r",
+        "index_01_r": "index_metacarpal_r",
+        "index_02_r": "index_01_r",
+        "index_03_r": "index_02_r",
+        "thumb_01_r": "hand_r",
+        "thumb_02_r": "thumb_01_r",
+        "thumb_03_r": "thumb_02_r",
+        "upperarm_twist_01_r": "upperarm_r",
+        "upperarm_twist_02_r": "upperarm_r",
+        "thigh_r": "pelvis",
+        "calf_r": "thigh_r",
+        "foot_r": "calf_r",
+        "ball_r": "foot_r",
+        "calf_twist_02_r": "calf_r",
+        "calf_twist_01_r": "calf_r",
+        "thigh_twist_01_r": "thigh_r",
+        "thigh_twist_02_r": "thigh_r",
+        "thigh_l": "pelvis",
+        "calf_l": "thigh_l",
+        "foot_l": "calf_l",
+        "ball_l": "foot_l",
+        "calf_twist_02_l": "calf_l",
+        "calf_twist_01_l": "calf_l",
+        "thigh_twist_01_l": "thigh_l",
+        "thigh_twist_02_l": "thigh_l"
+      },
+      "bounds_origin": [
+        -8.58306884765625e-06,
+        -7.62939453125e-06,
+        89.9999923731542
+      ],
+      "bounds_extent": [
+        17.799668312072754,
+        77.02306365966797,
+        89.99999236805675
+      ],
+      "height_cm": 179.9999847361135,
+      "floor_cm": 5.097447797197674e-09,
+      "asset": "/Game/PlayerHazmat/Mesh/SK_Player_FullBody.SK_Player_FullBody",
+      "same_skeleton": true,
+      "render_tris": 74978,
+      "render_vertices": 59248,
+      "uv_channels": 1,
+      "forward_toe_vector_cm": [
+        12.656153754901785,
+        -0.35158179492996133,
+        -1.5912396478598778
+      ]
+    },
+    "SK_Player_FP_Arms": {
+      "names": [
+        "root",
+        "pelvis",
+        "spine_01",
+        "spine_02",
+        "spine_03",
+        "spine_04",
+        "spine_05",
+        "neck_01",
+        "neck_02",
+        "head",
+        "clavicle_l",
+        "upperarm_l",
+        "lowerarm_l",
+        "lowerarm_twist_02_l",
+        "lowerarm_twist_01_l",
+        "hand_l",
+        "index_metacarpal_l",
+        "index_01_l",
+        "index_02_l",
+        "index_03_l",
+        "middle_metacarpal_l",
+        "middle_01_l",
+        "middle_02_l",
+        "middle_03_l",
+        "thumb_01_l",
+        "thumb_02_l",
+        "thumb_03_l",
+        "pinky_metacarpal_l",
+        "pinky_01_l",
+        "pinky_02_l",
+        "pinky_03_l",
+        "ring_metacarpal_l",
+        "ring_01_l",
+        "ring_02_l",
+        "ring_03_l",
+        "upperarm_twist_01_l",
+        "upperarm_twist_02_l",
+        "clavicle_r",
+        "upperarm_r",
+        "lowerarm_r",
+        "lowerarm_twist_02_r",
+        "lowerarm_twist_01_r",
+        "hand_r",
+        "pinky_metacarpal_r",
+        "pinky_01_r",
+        "pinky_02_r",
+        "pinky_03_r",
+        "ring_metacarpal_r",
+        "ring_01_r",
+        "ring_02_r",
+        "ring_03_r",
+        "middle_metacarpal_r",
+        "middle_01_r",
+        "middle_02_r",
+        "middle_03_r",
+        "index_metacarpal_r",
+        "index_01_r",
+        "index_02_r",
+        "index_03_r",
+        "thumb_01_r",
+        "thumb_02_r",
+        "thumb_03_r",
+        "upperarm_twist_01_r",
+        "upperarm_twist_02_r",
+        "thigh_r",
+        "calf_r",
+        "foot_r",
+        "ball_r",
+        "calf_twist_02_r",
+        "calf_twist_01_r",
+        "thigh_twist_01_r",
+        "thigh_twist_02_r",
+        "thigh_l",
+        "calf_l",
+        "foot_l",
+        "ball_l",
+        "calf_twist_02_l",
+        "calf_twist_01_l",
+        "thigh_twist_01_l",
+        "thigh_twist_02_l"
+      ],
+      "bones": 80,
+      "hierarchy": {
+        "root": null,
+        "pelvis": "root",
+        "spine_01": "pelvis",
+        "spine_02": "spine_01",
+        "spine_03": "spine_02",
+        "spine_04": "spine_03",
+        "spine_05": "spine_04",
+        "neck_01": "spine_05",
+        "neck_02": "neck_01",
+        "head": "neck_02",
+        "clavicle_l": "spine_05",
+        "upperarm_l": "clavicle_l",
+        "lowerarm_l": "upperarm_l",
+        "lowerarm_twist_02_l": "lowerarm_l",
+        "lowerarm_twist_01_l": "lowerarm_l",
+        "hand_l": "lowerarm_l",
+        "index_metacarpal_l": "hand_l",
+        "index_01_l": "index_metacarpal_l",
+        "index_02_l": "index_01_l",
+        "index_03_l": "index_02_l",
+        "middle_metacarpal_l": "hand_l",
+        "middle_01_l": "middle_metacarpal_l",
+        "middle_02_l": "middle_01_l",
+        "middle_03_l": "middle_02_l",
+        "thumb_01_l": "hand_l",
+        "thumb_02_l": "thumb_01_l",
+        "thumb_03_l": "thumb_02_l",
+        "pinky_metacarpal_l": "hand_l",
+        "pinky_01_l": "pinky_metacarpal_l",
+        "pinky_02_l": "pinky_01_l",
+        "pinky_03_l": "pinky_02_l",
+        "ring_metacarpal_l": "hand_l",
+        "ring_01_l": "ring_metacarpal_l",
+        "ring_02_l": "ring_01_l",
+        "ring_03_l": "ring_02_l",
+        "upperarm_twist_01_l": "upperarm_l",
+        "upperarm_twist_02_l": "upperarm_l",
+        "clavicle_r": "spine_05",
+        "upperarm_r": "clavicle_r",
+        "lowerarm_r": "upperarm_r",
+        "lowerarm_twist_02_r": "lowerarm_r",
+        "lowerarm_twist_01_r": "lowerarm_r",
+        "hand_r": "lowerarm_r",
+        "pinky_metacarpal_r": "hand_r",
+        "pinky_01_r": "pinky_metacarpal_r",
+        "pinky_02_r": "pinky_01_r",
+        "pinky_03_r": "pinky_02_r",
+        "ring_metacarpal_r": "hand_r",
+        "ring_01_r": "ring_metacarpal_r",
+        "ring_02_r": "ring_01_r",
+        "ring_03_r": "ring_02_r",
+        "middle_metacarpal_r": "hand_r",
+        "middle_01_r": "middle_metacarpal_r",
+        "middle_02_r": "middle_01_r",
+        "middle_03_r": "middle_02_r",
+        "index_metacarpal_r": "hand_r",
+        "index_01_r": "index_metacarpal_r",
+        "index_02_r": "index_01_r",
+        "index_03_r": "index_02_r",
+        "thumb_01_r": "hand_r",
+        "thumb_02_r": "thumb_01_r",
+        "thumb_03_r": "thumb_02_r",
+        "upperarm_twist_01_r": "upperarm_r",
+        "upperarm_twist_02_r": "upperarm_r",
+        "thigh_r": "pelvis",
+        "calf_r": "thigh_r",
+        "foot_r": "calf_r",
+        "ball_r": "foot_r",
+        "calf_twist_02_r": "calf_r",
+        "calf_twist_01_r": "calf_r",
+        "thigh_twist_01_r": "thigh_r",
+        "thigh_twist_02_r": "thigh_r",
+        "thigh_l": "pelvis",
+        "calf_l": "thigh_l",
+        "foot_l": "calf_l",
+        "ball_l": "foot_l",
+        "calf_twist_02_l": "calf_l",
+        "calf_twist_01_l": "calf_l",
+        "thigh_twist_01_l": "thigh_l",
+        "thigh_twist_02_l": "thigh_l"
+      },
+      "bounds_origin": [
+        -4.727888464927673,
+        -7.62939453125e-06,
+        141.24472045898438
+      ],
+      "bounds_extent": [
+        7.481628060340881,
+        77.02306365966797,
+        7.94219970703125
+      ],
+      "height_cm": 15.8843994140625,
+      "floor_cm": 133.30252075195312,
+      "asset": "/Game/PlayerHazmat/Mesh/SK_Player_FP_Arms.SK_Player_FP_Arms",
+      "same_skeleton": true,
+      "render_tris": 12936,
+      "render_vertices": 10449,
+      "uv_channels": 2,
+      "forward_toe_vector_cm": [
+        12.656153754901785,
+        -0.35158179492996133,
+        -1.5912396478598778
+      ]
+    }
+  },
+  "skeleton": "/Game/PlayerHazmat/Mesh/SKEL_Player_Hazmat.SKEL_Player_Hazmat",
+  "blender_to_ue": [
+    [
+      0,
+      -1,
+      0
+    ],
+    [
+      -1,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      1
+    ]
+  ],
+  "textures": {
+    "FullBody": {
+      "BaseColor": {
+        "asset": "/Game/PlayerHazmat/Textures/FullBody/tripo_node_58fd2f7d-8b3a-47f2-b176-8bc789c613df_BaseColor.tripo_node_58fd2f7d-8b3a-47f2-b176-8bc789c613df_BaseColor",
+        "srgb": true,
+        "compression": "<TextureCompressionSettings.TC_DEFAULT: 0>",
+        "flip_green": false,
+        "resolution": [
+          4096,
+          4096
+        ]
+      },
+      "Normal": {
+        "asset": "/Game/PlayerHazmat/Textures/FullBody/tripo_node_58fd2f7d-8b3a-47f2-b176-8bc789c613df_Normal_Bake.tripo_node_58fd2f7d-8b3a-47f2-b176-8bc789c613df_Normal_Bake",
+        "srgb": false,
+        "compression": "<TextureCompressionSettings.TC_NORMALMAP: 1>",
+        "flip_green": true,
+        "resolution": [
+          1024,
+          1024
+        ]
+      },
+      "Roughness": {
+        "asset": "/Game/PlayerHazmat/Textures/FullBody/Player_Hazmat_Rigged_roughness.Player_Hazmat_Rigged_roughness",
+        "srgb": false,
+        "compression": "<TextureCompressionSettings.TC_MASKS: 2>",
+        "flip_green": false,
+        "resolution": [
+          2048,
+          2048
+        ]
+      },
+      "Metallic": {
+        "asset": "/Game/PlayerHazmat/Textures/FullBody/Player_Hazmat_Rigged_metallic.Player_Hazmat_Rigged_metallic",
+        "srgb": false,
+        "compression": "<TextureCompressionSettings.TC_MASKS: 2>",
+        "flip_green": false,
+        "resolution": [
+          2048,
+          2048
+        ]
+      }
+    },
+    "FirstPerson": {
+      "BaseColor": {
+        "asset": "/Game/PlayerHazmat/Textures/FirstPerson/T_Player_FP_BaseColor.T_Player_FP_BaseColor",
+        "srgb": true,
+        "compression": "<TextureCompressionSettings.TC_DEFAULT: 0>",
+        "flip_green": false,
+        "resolution": [
+          4096,
+          4096
+        ]
+      },
+      "Normal": {
+        "asset": "/Game/PlayerHazmat/Textures/FirstPerson/T_Player_FP_Normal.T_Player_FP_Normal",
+        "srgb": false,
+        "compression": "<TextureCompressionSettings.TC_NORMALMAP: 1>",
+        "flip_green": true,
+        "resolution": [
+          4096,
+          4096
+        ]
+      },
+      "Roughness": {
+        "asset": "/Game/PlayerHazmat/Textures/FirstPerson/T_Player_FP_Roughness.T_Player_FP_Roughness",
+        "srgb": false,
+        "compression": "<TextureCompressionSettings.TC_MASKS: 2>",
+        "flip_green": false,
+        "resolution": [
+          2048,
+          2048
+        ]
+      },
+      "Metallic": {
+        "asset": "/Game/PlayerHazmat/Textures/FirstPerson/T_Player_FP_Metallic.T_Player_FP_Metallic",
+        "srgb": false,
+        "compression": "<TextureCompressionSettings.TC_MASKS: 2>",
+        "flip_green": false,
+        "resolution": [
+          2048,
+          2048
+        ]
+      }
+    }
+  },
+  "materials": {
+    "FullBody": {
+      "asset": "/Game/PlayerHazmat/Materials/M_Player_FullBody.M_Player_FullBody",
+      "uv_channel": 0,
+      "tangent_space_normal": true
+    },
+    "FirstPerson": {
+      "asset": "/Game/PlayerHazmat/Materials/M_Player_FP_Arms.M_Player_FP_Arms",
+      "uv_channel": 0,
+      "tangent_space_normal": true
+    }
+  },
+  "sockets": {
+    "Socket_Item_R": {
+      "bone": "hand_r",
+      "relative_position_cm": [
+        -3.559720327122097,
+        -3.1737979717097526,
+        13.051380147660174
+      ],
+      "relative_rotation_quat": [
+        -0.12026252680963041,
+        -0.07848792946282807,
+        -0.6125504333216099,
+        0.7772763576820728
+      ],
+      "computed_world_position_cm": [
+        -1.4946226246597973,
+        71.40504925296719,
+        141.19504267511053
+      ],
+      "authored_world_cm": [
+        -1.4946226246598124,
+        71.40504925296717,
+        141.19504267511053
+      ],
+      "world_error_cm": 2.0734733982992197e-14,
+      "bone_local_validation": {
+        "SK_Player_FullBody": {
+          "bone": "hand_r",
+          "present": true,
+          "relative_error_cm": 0.0,
+          "rotation_error_deg": 0.0
+        },
+        "SK_Player_FP_Arms": {
+          "bone": "hand_r",
+          "present": true,
+          "relative_error_cm": 0.0,
+          "rotation_error_deg": 0.0
+        }
+      }
+    },
+    "Socket_Item_L": {
+      "bone": "hand_l",
+      "relative_position_cm": [
+        -9.90696309981967,
+        -12.197007629159762,
+        15.885265938102625
+      ],
+      "relative_rotation_quat": [
+        0.37368066479838646,
+        0.3168695462363103,
+        0.5135616788157761,
+        0.7044223544690734
+      ],
+      "computed_world_position_cm": [
+        6.635143826948915,
+        -73.33097300882378,
+        128.61481421196086
+      ],
+      "authored_world_cm": [
+        6.635143826948915,
+        -73.33097300882378,
+        128.61481421196086
+      ],
+      "world_error_cm": 0.0,
+      "bone_local_validation": {
+        "SK_Player_FullBody": {
+          "bone": "hand_l",
+          "present": true,
+          "relative_error_cm": 0.0,
+          "rotation_error_deg": 0.0
+        },
+        "SK_Player_FP_Arms": {
+          "bone": "hand_l",
+          "present": true,
+          "relative_error_cm": 0.0,
+          "rotation_error_deg": 0.0
+        }
+      }
+    },
+    "Socket_Flashlight_R": {
+      "bone": "hand_r",
+      "relative_position_cm": [
+        -2.4634510892415067,
+        -6.43739796410107,
+        13.518625983127102
+      ],
+      "relative_rotation_quat": [
+        0.7943642038639304,
+        -0.19724043295438226,
+        0.012468191217920643,
+        0.5743920851085487
+      ],
+      "computed_world_position_cm": [
+        1.4034460556921182,
+        71.72368978034736,
+        139.3053675063618
+      ],
+      "authored_world_cm": [
+        1.4034460556920993,
+        71.72368978034734,
+        139.3053675063618
+      ],
+      "world_error_cm": 2.3625587701694156e-14,
+      "bone_local_validation": {
+        "SK_Player_FullBody": {
+          "bone": "hand_r",
+          "present": true,
+          "relative_error_cm": 0.0,
+          "rotation_error_deg": 0.0
+        },
+        "SK_Player_FP_Arms": {
+          "bone": "hand_r",
+          "present": true,
+          "relative_error_cm": 0.0,
+          "rotation_error_deg": 0.0
+        }
+      }
+    }
+  },
+  "events": [
+    {
+      "name": "AttachItem",
+      "clip": "AN_Player_FP_Pickup",
+      "source_frame": 10,
+      "seconds": 0.375,
+      "ue_saved": true,
+      "ue_actual_seconds": 0.375,
+      "ue_frame_zero_based": 9
+    },
+    {
+      "name": "ReleaseItem",
+      "clip": "AN_Player_FP_Drop",
+      "source_frame": 7,
+      "seconds": 0.25,
+      "ue_saved": true,
+      "ue_actual_seconds": 0.25,
+      "ue_frame_zero_based": 6
+    },
+    {
+      "name": "InteractContact",
+      "clip": "AN_Player_FP_Interact",
+      "source_frame": 11,
+      "seconds": 0.4166666666666667,
+      "ue_saved": true,
+      "ue_actual_seconds": 0.4166666567325592,
+      "ue_frame_zero_based": 10
+    },
+    {
+      "name": "EquipFlashlight",
+      "clip": "AN_Player_FP_Flashlight_Equip",
+      "source_frame": 5,
+      "seconds": 0.16666666666666666,
+      "ue_saved": true,
+      "ue_actual_seconds": 0.1666666716337204,
+      "ue_frame_zero_based": 4
+    },
+    {
+      "name": "UnequipFlashlight",
+      "clip": "AN_Player_FP_Flashlight_Unequip",
+      "source_frame": 17,
+      "seconds": 0.6666666666666666,
+      "ue_saved": true,
+      "ue_actual_seconds": 0.6666666865348816,
+      "ue_frame_zero_based": 16
+    }
+  ],
+  "animations": {
+    "AN_Player_Idle": {
+      "file": "Animations/FullBody/AN_Player_Idle.fbx",
+      "seconds": 4.0,
+      "loop": true,
+      "ue": {
+        "frames": 96,
+        "keys": 97,
+        "seconds": 4.0,
+        "expected_seconds": 4.0,
+        "sample_poses": [
+          {
+            "frame": 0,
+            "max_bone_error_cm": 0.00011280277359846306,
+            "max_scale_error": 5.3048130652655345e-06,
+            "pelvis_cm": [
+              -0.44023608416409843,
+              -0.351562263122041,
+              99.63901545509725
+            ],
+            "hand_r_cm": [
+              7.665662659393908,
+              22.40001309983907,
+              105.51930896818178
+            ],
+            "foot_l_cm": [
+              -5.220723938692191,
+              -14.373877511268985,
+              15.179296281815141
+            ]
+          },
+          {
+            "frame": 48,
+            "max_bone_error_cm": 0.00012388869780790922,
+            "max_scale_error": 5.3048130652655345e-06,
+            "pelvis_cm": [
+              -0.2629241868862664,
+              -0.3515623140612476,
+              99.63901545509725
+            ],
+            "hand_r_cm": [
+              7.84297455667174,
+              22.400013048899865,
+              105.51930896818178
+            ],
+            "foot_l_cm": [
+              -5.21816037535103,
+              -14.373210915120415,
+              15.191501346222253
+            ]
+          },
+          {
+            "frame": 96,
+            "max_bone_error_cm": 0.00011280277359846306,
+            "max_scale_error": 5.3048130652655345e-06,
+            "pelvis_cm": [
+              -0.44023608416409843,
+              -0.351562263122041,
+              99.63901545509725
+            ],
+            "hand_r_cm": [
+              7.665662659393908,
+              22.40001309983907,
+              105.51930896818178
+            ],
+            "foot_l_cm": [
+              -5.220723938692191,
+              -14.373877511268985,
+              15.179296281815141
+            ]
+          }
+        ],
+        "pose_max_cm": 0.00012388869780790922,
+        "pelvis_net_cm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "loop": true,
+        "asset": "/Game/PlayerHazmat/Animations/FullBody/AN_Player_Idle.AN_Player_Idle",
+        "same_skeleton": true,
+        "sampling_rate": 24,
+        "group": "FullBody"
+      }
+    },
+    "AN_Player_Walk": {
+      "file": "Animations/FullBody/AN_Player_Walk.fbx",
+      "seconds": 2.3333333333333335,
+      "loop": true,
+      "ue": {
+        "frames": 56,
+        "keys": 57,
+        "seconds": 2.3333332538604736,
+        "expected_seconds": 2.3333333333333335,
+        "sample_poses": [
+          {
+            "frame": 0,
+            "max_bone_error_cm": 0.0001295305587283837,
+            "max_scale_error": 5.78165019504695e-06,
+            "pelvis_cm": [
+              -0.3515963977697112,
+              -0.3515686903171087,
+              97.44493171574143
+            ],
+            "hand_r_cm": [
+              -3.954083839018388,
+              23.49994736723984,
+              99.09746197612841
+            ],
+            "foot_l_cm": [
+              -2.501069834921319,
+              -6.007901289351416,
+              13.838384790005769
+            ]
+          },
+          {
+            "frame": 28,
+            "max_bone_error_cm": 0.00014000528491666363,
+            "max_scale_error": 5.78165019504695e-06,
+            "pelvis_cm": [
+              0.26278012120886274,
+              0.8858503954787409,
+              97.34207984806562
+            ],
+            "hand_r_cm": [
+              -2.534537707695888,
+              25.044250227547213,
+              99.29948112532364
+            ],
+            "foot_l_cm": [
+              -1.056639300945796,
+              -3.8643671776325768,
+              13.681086627000766
+            ]
+          },
+          {
+            "frame": 56,
+            "max_bone_error_cm": 0.0001295305587283837,
+            "max_scale_error": 5.78165019504695e-06,
+            "pelvis_cm": [
+              -0.3515963977697112,
+              -0.3515686903171087,
+              97.44493171574143
+            ],
+            "hand_r_cm": [
+              -3.954083839018388,
+              23.49994736723984,
+              99.09746197612841
+            ],
+            "foot_l_cm": [
+              -2.501069834921319,
+              -6.007901289351416,
+              13.838384790005769
+            ]
+          }
+        ],
+        "pose_max_cm": 0.00014000528491666363,
+        "pelvis_net_cm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "loop": true,
+        "asset": "/Game/PlayerHazmat/Animations/FullBody/AN_Player_Walk.AN_Player_Walk",
+        "same_skeleton": true,
+        "sampling_rate": 24,
+        "group": "FullBody"
+      }
+    },
+    "AN_Player_Run": {
+      "file": "Animations/FullBody/AN_Player_Run.fbx",
+      "seconds": 1.25,
+      "loop": true,
+      "ue": {
+        "frames": 30,
+        "keys": 31,
+        "seconds": 1.25,
+        "expected_seconds": 1.25,
+        "sample_poses": [
+          {
+            "frame": 0,
+            "max_bone_error_cm": 0.0003122767721963014,
+            "max_scale_error": 3.0994415283203125e-06,
+            "pelvis_cm": [
+              -0.34886871349772264,
+              5.108333825420992,
+              84.72769190773397
+            ],
+            "hand_r_cm": [
+              10.887604892581363,
+              29.904208737268895,
+              85.71101491782203
+            ],
+            "foot_l_cm": [
+              -41.35853509712707,
+              -2.1083588725422513,
+              40.18009442632237
+            ]
+          },
+          {
+            "frame": 15,
+            "max_bone_error_cm": 0.0002953859122959499,
+            "max_scale_error": 3.0994415283203125e-06,
+            "pelvis_cm": [
+              -5.629016727334573,
+              7.022915906297406,
+              84.94410731300741
+            ],
+            "hand_r_cm": [
+              16.61739145505728,
+              33.68212579383045,
+              87.91762297835496
+            ],
+            "foot_l_cm": [
+              -47.33933303451404,
+              -1.377742948211829,
+              40.91324993247656
+            ]
+          },
+          {
+            "frame": 30,
+            "max_bone_error_cm": 0.0003122767721963014,
+            "max_scale_error": 3.0994415283203125e-06,
+            "pelvis_cm": [
+              -0.34886871349772264,
+              5.108333825420992,
+              84.72769190773397
+            ],
+            "hand_r_cm": [
+              10.887604892581363,
+              29.904208737268895,
+              85.71101491782203
+            ],
+            "foot_l_cm": [
+              -41.35853509712707,
+              -2.1083588725422513,
+              40.18009442632237
+            ]
+          }
+        ],
+        "pose_max_cm": 0.0003122767721963014,
+        "pelvis_net_cm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "loop": true,
+        "asset": "/Game/PlayerHazmat/Animations/FullBody/AN_Player_Run.AN_Player_Run",
+        "same_skeleton": true,
+        "sampling_rate": 24,
+        "group": "FullBody"
+      }
+    },
+    "AN_Player_Crouch_Idle": {
+      "file": "Animations/FullBody/AN_Player_Crouch_Idle.fbx",
+      "seconds": 4.958333333333333,
+      "loop": true,
+      "ue": {
+        "frames": 119,
+        "keys": 120,
+        "seconds": 4.958333492279053,
+        "expected_seconds": 4.958333333333333,
+        "sample_poses": [
+          {
+            "frame": 0,
+            "max_bone_error_cm": 0.00022704250359653025,
+            "max_scale_error": 3.8146972514141453e-06,
+            "pelvis_cm": [
+              2.5693447755572976,
+              2.510544547576586,
+              89.8842212126784
+            ],
+            "hand_r_cm": [
+              38.73380090571529,
+              26.7024617745864,
+              109.36699397900321
+            ],
+            "foot_l_cm": [
+              10.389234121603092,
+              -3.649494985868767,
+              13.964026013400648
+            ]
+          },
+          {
+            "frame": 59,
+            "max_bone_error_cm": 0.0002855430736875072,
+            "max_scale_error": 3.8146972514141453e-06,
+            "pelvis_cm": [
+              1.5856817909127585,
+              4.255228001109089,
+              89.59701659170494
+            ],
+            "hand_r_cm": [
+              37.61516619639619,
+              28.986551561790172,
+              109.00168587870681
+            ],
+            "foot_l_cm": [
+              10.367700312699352,
+              -3.5294227770046858,
+              13.872334575890484
+            ]
+          },
+          {
+            "frame": 119,
+            "max_bone_error_cm": 0.00022704250359653025,
+            "max_scale_error": 3.8146972514141453e-06,
+            "pelvis_cm": [
+              2.5693447755572976,
+              2.510544547576586,
+              89.8842212126784
+            ],
+            "hand_r_cm": [
+              38.73380090571529,
+              26.7024617745864,
+              109.36699397900321
+            ],
+            "foot_l_cm": [
+              10.389234121603092,
+              -3.649494985868767,
+              13.964026013400648
+            ]
+          }
+        ],
+        "pose_max_cm": 0.0002855430736875072,
+        "pelvis_net_cm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "loop": true,
+        "asset": "/Game/PlayerHazmat/Animations/FullBody/AN_Player_Crouch_Idle.AN_Player_Crouch_Idle",
+        "same_skeleton": true,
+        "sampling_rate": 24,
+        "group": "FullBody"
+      }
+    },
+    "AN_Player_Crouch_Walk": {
+      "file": "Animations/FullBody/AN_Player_Crouch_Walk.fbx",
+      "seconds": 3.9583333333333335,
+      "loop": true,
+      "ue": {
+        "frames": 95,
+        "keys": 96,
+        "seconds": 3.9583332538604736,
+        "expected_seconds": 3.9583333333333335,
+        "sample_poses": [
+          {
+            "frame": 0,
+            "max_bone_error_cm": 0.00034079754596307233,
+            "max_scale_error": 3.099441144627235e-06,
+            "pelvis_cm": [
+              -1.5433934515641567,
+              0.7377482622692568,
+              86.9751611780172
+            ],
+            "hand_r_cm": [
+              34.778182107863074,
+              14.979197915552758,
+              106.58328532656583
+            ],
+            "foot_l_cm": [
+              -9.98279672087195,
+              -13.66982394497963,
+              15.304977230353181
+            ]
+          },
+          {
+            "frame": 47,
+            "max_bone_error_cm": 0.00025684776908513064,
+            "max_scale_error": 3.099441144627235e-06,
+            "pelvis_cm": [
+              5.4173382127655,
+              2.8688349314908024,
+              89.30722097589546
+            ],
+            "hand_r_cm": [
+              43.49381152610615,
+              15.808343925922006,
+              108.94257126586746
+            ],
+            "foot_l_cm": [
+              48.244070564254116,
+              -4.921169790280803,
+              16.313257904764676
+            ]
+          },
+          {
+            "frame": 95,
+            "max_bone_error_cm": 0.00034079754596307233,
+            "max_scale_error": 3.099441144627235e-06,
+            "pelvis_cm": [
+              -1.5433934515641567,
+              0.7377482622692568,
+              86.9751611780172
+            ],
+            "hand_r_cm": [
+              34.778182107863074,
+              14.979197915552758,
+              106.58328532656583
+            ],
+            "foot_l_cm": [
+              -9.98279672087195,
+              -13.66982394497963,
+              15.304977230353181
+            ]
+          }
+        ],
+        "pose_max_cm": 0.00034079754596307233,
+        "pelvis_net_cm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "loop": true,
+        "asset": "/Game/PlayerHazmat/Animations/FullBody/AN_Player_Crouch_Walk.AN_Player_Crouch_Walk",
+        "same_skeleton": true,
+        "sampling_rate": 24,
+        "group": "FullBody"
+      }
+    },
+    "AN_Player_Jump": {
+      "file": "Animations/FullBody/AN_Player_Jump.fbx",
+      "seconds": 1.9583333333333333,
+      "loop": false,
+      "ue": {
+        "frames": 47,
+        "keys": 48,
+        "seconds": 1.9583333730697632,
+        "expected_seconds": 1.9583333333333333,
+        "sample_poses": [
+          {
+            "frame": 0,
+            "max_bone_error_cm": 0.0003372952849065627,
+            "max_scale_error": 6.79493106758855e-06,
+            "pelvis_cm": [
+              1.0540914086801934,
+              -0.39614615799636965,
+              97.45549889377142
+            ],
+            "hand_r_cm": [
+              5.4228093057743685,
+              20.20903537962937,
+              103.1759887607164
+            ],
+            "foot_l_cm": [
+              -6.888839228650743,
+              -16.7927154223197,
+              13.808055369970269
+            ]
+          },
+          {
+            "frame": 23,
+            "max_bone_error_cm": 0.00020761216373358412,
+            "max_scale_error": 6.79493106758855e-06,
+            "pelvis_cm": [
+              2.2797849030219197,
+              -0.4663711450909176,
+              121.44563266388556
+            ],
+            "hand_r_cm": [
+              6.323407141156444,
+              24.25944195837758,
+              129.99514630597687
+            ],
+            "foot_l_cm": [
+              -3.7711347822598604,
+              -17.84297120697326,
+              38.32100027028317
+            ]
+          },
+          {
+            "frame": 47,
+            "max_bone_error_cm": 0.00016904053411173704,
+            "max_scale_error": 6.79493106758855e-06,
+            "pelvis_cm": [
+              -1.9724718377567,
+              -0.4513796067853022,
+              97.94610757752574
+            ],
+            "hand_r_cm": [
+              2.6309462796823517,
+              21.307133613073304,
+              104.10807271057953
+            ],
+            "foot_l_cm": [
+              -8.99195413484233,
+              -15.843707919604338,
+              13.792420381655496
+            ]
+          }
+        ],
+        "pose_max_cm": 0.0003372952849065627,
+        "pelvis_net_cm": [
+          -3.0265632464368935,
+          -0.05523344878893255,
+          0.4906086837543171
+        ],
+        "loop": false,
+        "asset": "/Game/PlayerHazmat/Animations/FullBody/AN_Player_Jump.AN_Player_Jump",
+        "same_skeleton": true,
+        "sampling_rate": 24,
+        "group": "FullBody"
+      }
+    },
+    "AN_Player_Fall": {
+      "file": "Animations/FullBody/AN_Player_Fall.fbx",
+      "seconds": 3.0,
+      "loop": false,
+      "ue": {
+        "frames": 72,
+        "keys": 73,
+        "seconds": 3.0,
+        "expected_seconds": 3.0,
+        "sample_poses": [
+          {
+            "frame": 0,
+            "max_bone_error_cm": 0.00035464691083419433,
+            "max_scale_error": 5.900857985352559e-06,
+            "pelvis_cm": [
+              -0.16221679676003475,
+              -0.2559065324482326,
+              85.7731024921086
+            ],
+            "hand_r_cm": [
+              -1.0337400975963895,
+              31.07778640994641,
+              97.43528208371724
+            ],
+            "foot_l_cm": [
+              16.335977690407795,
+              -10.204764926679761,
+              12.894590576938427
+            ]
+          },
+          {
+            "frame": 36,
+            "max_bone_error_cm": 0.00040499635947321803,
+            "max_scale_error": 5.900857985352559e-06,
+            "pelvis_cm": [
+              -9.989801665368539,
+              -80.209914487976,
+              41.974613875165254
+            ],
+            "hand_r_cm": [
+              14.233236005279363,
+              -70.70820756947845,
+              112.71923206016228
+            ],
+            "foot_l_cm": [
+              17.35255431255317,
+              -21.34639925806743,
+              9.785525924535222
+            ]
+          },
+          {
+            "frame": 72,
+            "max_bone_error_cm": 0.0003303256466808929,
+            "max_scale_error": 5.900857985352559e-06,
+            "pelvis_cm": [
+              -25.767077140646492,
+              -132.9043963213797,
+              30.99194213749435
+            ],
+            "hand_r_cm": [
+              -8.065966070075817,
+              -163.7154171620917,
+              24.22208245525322
+            ],
+            "foot_l_cm": [
+              33.19857680954769,
+              -74.93297797894178,
+              12.416989701535634
+            ]
+          }
+        ],
+        "pose_max_cm": 0.00040499635947321803,
+        "pelvis_net_cm": [
+          -25.604860343886457,
+          -132.64848978893147,
+          -54.78116035461426
+        ],
+        "loop": false,
+        "asset": "/Game/PlayerHazmat/Animations/FullBody/AN_Player_Fall.AN_Player_Fall",
+        "same_skeleton": true,
+        "sampling_rate": 24,
+        "group": "FullBody"
+      }
+    },
+    "AN_Player_Death": {
+      "file": "Animations/FullBody/AN_Player_Death.fbx",
+      "seconds": 5.541666666666667,
+      "loop": false,
+      "ue": {
+        "frames": 133,
+        "keys": 134,
+        "seconds": 5.541666507720947,
+        "expected_seconds": 5.541666666666667,
+        "sample_poses": [
+          {
+            "frame": 0,
+            "max_bone_error_cm": 0.00013411512884496782,
+            "max_scale_error": 5.78165019504695e-06,
+            "pelvis_cm": [
+              -0.3515780528409209,
+              -0.35155819519391684,
+              102.92016627296834
+            ],
+            "hand_r_cm": [
+              2.2038442730792838,
+              27.929911424776904,
+              108.07209513411178
+            ],
+            "foot_l_cm": [
+              -0.9076729028165875,
+              -21.466602986503254,
+              21.142071281689084
+            ]
+          },
+          {
+            "frame": 66,
+            "max_bone_error_cm": 0.00038891758707836364,
+            "max_scale_error": 5.78165019504695e-06,
+            "pelvis_cm": [
+              -46.179867250115024,
+              16.47182055194341,
+              53.640644330829666
+            ],
+            "hand_r_cm": [
+              -33.10525980016703,
+              53.05979881549239,
+              63.42286562392633
+            ],
+            "foot_l_cm": [
+              -61.012997981487274,
+              -15.234785971848957,
+              22.404996621826804
+            ]
+          },
+          {
+            "frame": 133,
+            "max_bone_error_cm": 0.00014293512682410077,
+            "max_scale_error": 5.78165019504695e-06,
+            "pelvis_cm": [
+              1.3924985964512757,
+              32.331531347259165,
+              20.889679212421466
+            ],
+            "hand_r_cm": [
+              19.814211453391067,
+              81.0916013224417,
+              32.342117864080265
+            ],
+            "foot_l_cm": [
+              -47.30598401793123,
+              -20.248269200520376,
+              19.682602612625793
+            ]
+          }
+        ],
+        "pose_max_cm": 0.00038891758707836364,
+        "pelvis_net_cm": [
+          1.7440766492921966,
+          32.68308954245308,
+          -82.03048706054688
+        ],
+        "loop": false,
+        "asset": "/Game/PlayerHazmat/Animations/FullBody/AN_Player_Death.AN_Player_Death",
+        "same_skeleton": true,
+        "sampling_rate": 24,
+        "group": "FullBody"
+      }
+    },
+    "AN_Player_Hit_Head": {
+      "file": "Animations/FullBody/AN_Player_Hit_Head.fbx",
+      "seconds": 1.8333333333333333,
+      "loop": false,
+      "ue": {
+        "frames": 44,
+        "keys": 45,
+        "seconds": 1.8333333730697632,
+        "expected_seconds": 1.8333333333333333,
+        "sample_poses": [
+          {
+            "frame": 0,
+            "max_bone_error_cm": 0.00022235333734310143,
+            "max_scale_error": 5.841255187988281e-06,
+            "pelvis_cm": [
+              -0.35157865837031466,
+              -0.3515586124263521,
+              90.75627924904256
+            ],
+            "hand_r_cm": [
+              17.78991258835947,
+              19.8992115325492,
+              135.61644051968455
+            ],
+            "foot_l_cm": [
+              17.103505807321262,
+              -21.796444182483903,
+              20.694971077736398
+            ]
+          },
+          {
+            "frame": 22,
+            "max_bone_error_cm": 0.00020194456490081917,
+            "max_scale_error": 5.841255187988281e-06,
+            "pelvis_cm": [
+              -10.66276468262214,
+              -6.160937950326627,
+              88.0609743784371
+            ],
+            "hand_r_cm": [
+              -1.817078949252327,
+              27.781048441226034,
+              98.90398022439541
+            ],
+            "foot_l_cm": [
+              17.067986758906905,
+              -21.875767643232678,
+              21.802417624763137
+            ]
+          },
+          {
+            "frame": 44,
+            "max_bone_error_cm": 0.0002053748003231846,
+            "max_scale_error": 5.841255187988281e-06,
+            "pelvis_cm": [
+              -0.3515843506139049,
+              -0.35155485733361047,
+              90.75627924904256
+            ],
+            "hand_r_cm": [
+              17.789923851515354,
+              19.89925023818609,
+              135.61643893079824
+            ],
+            "foot_l_cm": [
+              17.103507668446845,
+              -21.79643980678393,
+              20.694972540712804
+            ]
+          }
+        ],
+        "pose_max_cm": 0.00022235333734310143,
+        "pelvis_net_cm": [
+          -5.692243590260659e-06,
+          3.7550927416418745e-06,
+          0.0
+        ],
+        "loop": false,
+        "asset": "/Game/PlayerHazmat/Animations/FullBody/AN_Player_Hit_Head.AN_Player_Hit_Head",
+        "same_skeleton": true,
+        "sampling_rate": 24,
+        "group": "FullBody"
+      }
+    },
+    "AN_Player_Hit_Stomach": {
+      "file": "Animations/FullBody/AN_Player_Hit_Stomach.fbx",
+      "seconds": 1.5416666666666667,
+      "loop": false,
+      "ue": {
+        "frames": 37,
+        "keys": 38,
+        "seconds": 1.5416666269302368,
+        "expected_seconds": 1.5416666666666667,
+        "sample_poses": [
+          {
+            "frame": 0,
+            "max_bone_error_cm": 0.0002375150959184891,
+            "max_scale_error": 6.198883056640625e-06,
+            "pelvis_cm": [
+              -0.35157930347583033,
+              -0.35155867203096136,
+              88.24935938820272
+            ],
+            "hand_r_cm": [
+              17.789950145577613,
+              19.899213075146644,
+              133.1094709974959
+            ],
+            "foot_l_cm": [
+              17.10356763965564,
+              -21.796423508992795,
+              18.18804962056283
+            ]
+          },
+          {
+            "frame": 18,
+            "max_bone_error_cm": 0.00016428544968343268,
+            "max_scale_error": 6.198883056640625e-06,
+            "pelvis_cm": [
+              -2.0270461866776373,
+              -5.030525046473784,
+              91.80931117042928
+            ],
+            "hand_r_cm": [
+              10.73706332515512,
+              21.29598025034798,
+              118.27120940861667
+            ],
+            "foot_l_cm": [
+              17.280546108212143,
+              -22.26898346334694,
+              18.265497712068466
+            ]
+          },
+          {
+            "frame": 37,
+            "max_bone_error_cm": 0.0002210537259921259,
+            "max_scale_error": 6.198883056640625e-06,
+            "pelvis_cm": [
+              -0.35158135983628824,
+              -0.35155956610059036,
+              88.24935938820272
+            ],
+            "hand_r_cm": [
+              17.789844640667635,
+              19.89908841159266,
+              133.1094976865699
+            ],
+            "foot_l_cm": [
+              17.10347679732547,
+              -21.796419321644358,
+              18.188065347917046
+            ]
+          }
+        ],
+        "pose_max_cm": 0.0002375150959184891,
+        "pelvis_net_cm": [
+          -2.0563604579137973e-06,
+          -8.940696289982952e-07,
+          0.0
+        ],
+        "loop": false,
+        "asset": "/Game/PlayerHazmat/Animations/FullBody/AN_Player_Hit_Stomach.AN_Player_Hit_Stomach",
+        "same_skeleton": true,
+        "sampling_rate": 24,
+        "group": "FullBody"
+      }
+    },
+    "AN_Player_Fold_Arms": {
+      "file": "Animations/FullBody/AN_Player_Fold_Arms.fbx",
+      "seconds": 17.083333333333332,
+      "loop": false,
+      "ue": {
+        "frames": 410,
+        "keys": 411,
+        "seconds": 17.08333396911621,
+        "expected_seconds": 17.083333333333332,
+        "sample_poses": [
+          {
+            "frame": 0,
+            "max_bone_error_cm": 0.00011926076410107547,
+            "max_scale_error": 5.662440912601596e-06,
+            "pelvis_cm": [
+              -0.36791214051969234,
+              -0.33137624134926824,
+              98.77505518898397
+            ],
+            "hand_r_cm": [
+              12.795063647518331,
+              30.121758506339653,
+              105.41321941481101
+            ],
+            "foot_l_cm": [
+              -4.648018266563396,
+              -12.039187479219741,
+              13.843236827652497
+            ]
+          },
+          {
+            "frame": 205,
+            "max_bone_error_cm": 0.00013294004058441317,
+            "max_scale_error": 5.662440912601596e-06,
+            "pelvis_cm": [
+              -0.4557161231988687,
+              -4.981249075810169,
+              98.4902121722844
+            ],
+            "hand_r_cm": [
+              20.865516250407367,
+              -4.72308694820601,
+              130.705583630484
+            ],
+            "foot_l_cm": [
+              -4.5350599871027555,
+              -12.218945250986309,
+              13.744308001642459
+            ]
+          },
+          {
+            "frame": 410,
+            "max_bone_error_cm": 0.009283838788528204,
+            "max_scale_error": 5.662440912601596e-06,
+            "pelvis_cm": [
+              -0.4201930778258003,
+              -0.2649055034226606,
+              98.78196742042928
+            ],
+            "hand_r_cm": [
+              12.712499920422283,
+              30.165235777838937,
+              105.42206856279938
+            ],
+            "foot_l_cm": [
+              -4.6476779841109375,
+              -12.039008627396905,
+              13.848750668491384
+            ]
+          }
+        ],
+        "pose_max_cm": 0.009283838788528204,
+        "pelvis_net_cm": [
+          -0.052280937306107944,
+          0.06647073792660763,
+          0.0069122314453125
+        ],
+        "loop": false,
+        "asset": "/Game/PlayerHazmat/Animations/FullBody/AN_Player_Fold_Arms.AN_Player_Fold_Arms",
+        "same_skeleton": true,
+        "sampling_rate": 24,
+        "group": "FullBody"
+      }
+    },
+    "AN_Player_FP_Idle": {
+      "file": "Animations/FirstPerson/AN_Player_FP_Idle.fbx",
+      "seconds": 4.0,
+      "loop": true,
+      "ue": {
+        "frames": 96,
+        "keys": 97,
+        "seconds": 4.0,
+        "expected_seconds": 4.0,
+        "sample_poses": [
+          {
+            "frame": 0,
+            "max_bone_error_cm": 0.00019474115929852753,
+            "max_scale_error": 5.4240223477108884e-06,
+            "pelvis_cm": [
+              -0.3515716628884604,
+              -0.35155831702023477,
+              98.78902461037069
+            ],
+            "hand_r_cm": [
+              10.799996969321946,
+              18.210987193530606,
+              105.9999627443054
+            ],
+            "foot_l_cm": [
+              -5.273442323039228,
+              -14.414052447736504,
+              14.414040467933361
+            ]
+          },
+          {
+            "frame": 48,
+            "max_bone_error_cm": 0.00019474115929852753,
+            "max_scale_error": 5.4240223477108884e-06,
+            "pelvis_cm": [
+              -0.3515716628884604,
+              -0.35155831702023477,
+              98.78902461037069
+            ],
+            "hand_r_cm": [
+              10.800009392246102,
+              19.389054590951105,
+              105.9999693503964
+            ],
+            "foot_l_cm": [
+              -5.273442323039228,
+              -14.414052447736504,
+              14.414040467933361
+            ]
+          },
+          {
+            "frame": 96,
+            "max_bone_error_cm": 0.00019474115929852753,
+            "max_scale_error": 5.4240223477108884e-06,
+            "pelvis_cm": [
+              -0.3515716628884604,
+              -0.35155831702023477,
+              98.78902461037069
+            ],
+            "hand_r_cm": [
+              10.799996969321946,
+              18.210987193530606,
+              105.9999627443054
+            ],
+            "foot_l_cm": [
+              -5.273442323039228,
+              -14.414052447736504,
+              14.414040467933361
+            ]
+          }
+        ],
+        "pose_max_cm": 0.00019474115929852753,
+        "pelvis_net_cm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "loop": true,
+        "asset": "/Game/PlayerHazmat/Animations/FirstPerson/AN_Player_FP_Idle.AN_Player_FP_Idle",
+        "same_skeleton": true,
+        "sampling_rate": 24,
+        "group": "FirstPerson"
+      }
+    },
+    "AN_Player_FP_Walk": {
+      "file": "Animations/FirstPerson/AN_Player_FP_Walk.fbx",
+      "seconds": 2.3333333333333335,
+      "loop": true,
+      "ue": {
+        "frames": 56,
+        "keys": 57,
+        "seconds": 2.3333332538604736,
+        "expected_seconds": 2.3333333333333335,
+        "sample_poses": [
+          {
+            "frame": 0,
+            "max_bone_error_cm": 0.00019474115929852753,
+            "max_scale_error": 5.4240223477108884e-06,
+            "pelvis_cm": [
+              -0.3515716628884604,
+              -0.35155831702023477,
+              98.78902461037069
+            ],
+            "hand_r_cm": [
+              11.058149970962255,
+              18.210988774731696,
+              106.11470994384825
+            ],
+            "foot_l_cm": [
+              -5.273442323039228,
+              -14.414052447736504,
+              14.414040467933361
+            ]
+          },
+          {
+            "frame": 28,
+            "max_bone_error_cm": 0.00019474115929852753,
+            "max_scale_error": 5.4240223477108884e-06,
+            "pelvis_cm": [
+              -0.3515716628884604,
+              -0.35155831702023477,
+              98.78902461037069
+            ],
+            "hand_r_cm": [
+              11.134346271151344,
+              19.38838550997529,
+              106.19541817281934
+            ],
+            "foot_l_cm": [
+              -5.273442323039228,
+              -14.414052447736504,
+              14.414040467933361
+            ]
+          },
+          {
+            "frame": 56,
+            "max_bone_error_cm": 0.00019474115929852753,
+            "max_scale_error": 5.4240223477108884e-06,
+            "pelvis_cm": [
+              -0.3515716628884604,
+              -0.35155831702023477,
+              98.78902461037069
+            ],
+            "hand_r_cm": [
+              11.058149970962255,
+              18.210988774731696,
+              106.11470994384825
+            ],
+            "foot_l_cm": [
+              -5.273442323039228,
+              -14.414052447736504,
+              14.414040467933361
+            ]
+          }
+        ],
+        "pose_max_cm": 0.00019474115929852753,
+        "pelvis_net_cm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "loop": true,
+        "asset": "/Game/PlayerHazmat/Animations/FirstPerson/AN_Player_FP_Walk.AN_Player_FP_Walk",
+        "same_skeleton": true,
+        "sampling_rate": 24,
+        "group": "FirstPerson"
+      }
+    },
+    "AN_Player_FP_Run": {
+      "file": "Animations/FirstPerson/AN_Player_FP_Run.fbx",
+      "seconds": 1.25,
+      "loop": true,
+      "ue": {
+        "frames": 30,
+        "keys": 31,
+        "seconds": 1.25,
+        "expected_seconds": 1.25,
+        "sample_poses": [
+          {
+            "frame": 0,
+            "max_bone_error_cm": 0.00019474115929852753,
+            "max_scale_error": 5.4240223477108884e-06,
+            "pelvis_cm": [
+              -0.3515716628884604,
+              -0.35155831702023477,
+              98.78902461037069
+            ],
+            "hand_r_cm": [
+              4.929202217404008,
+              18.210995786584974,
+              125.4999763241109
+            ],
+            "foot_l_cm": [
+              -5.273442323039228,
+              -14.414052447736504,
+              14.414040467933361
+            ]
+          },
+          {
+            "frame": 15,
+            "max_bone_error_cm": 0.00019474115929852753,
+            "max_scale_error": 5.4240223477108884e-06,
+            "pelvis_cm": [
+              -0.3515716628884604,
+              -0.35155831702023477,
+              98.78902461037069
+            ],
+            "hand_r_cm": [
+              4.809816000032715,
+              19.38904841005923,
+              125.49997625861769
+            ],
+            "foot_l_cm": [
+              -5.273442323039228,
+              -14.414052447736504,
+              14.414040467933361
+            ]
+          },
+          {
+            "frame": 30,
+            "max_bone_error_cm": 0.00019474115929852753,
+            "max_scale_error": 5.4240223477108884e-06,
+            "pelvis_cm": [
+              -0.3515716628884604,
+              -0.35155831702023477,
+              98.78902461037069
+            ],
+            "hand_r_cm": [
+              4.929202217404008,
+              18.210995786584974,
+              125.4999763241109
+            ],
+            "foot_l_cm": [
+              -5.273442323039228,
+              -14.414052447736504,
+              14.414040467933361
+            ]
+          }
+        ],
+        "pose_max_cm": 0.00019474115929852753,
+        "pelvis_net_cm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "loop": true,
+        "asset": "/Game/PlayerHazmat/Animations/FirstPerson/AN_Player_FP_Run.AN_Player_FP_Run",
+        "same_skeleton": true,
+        "sampling_rate": 24,
+        "group": "FirstPerson"
+      }
+    },
+    "AN_Player_FP_Crouch": {
+      "file": "Animations/FirstPerson/AN_Player_FP_Crouch.fbx",
+      "seconds": 3.0,
+      "loop": true,
+      "ue": {
+        "frames": 72,
+        "keys": 73,
+        "seconds": 3.0,
+        "expected_seconds": 3.0,
+        "sample_poses": [
+          {
+            "frame": 0,
+            "max_bone_error_cm": 0.00019474115929852753,
+            "max_scale_error": 5.4240223477108884e-06,
+            "pelvis_cm": [
+              -0.3515716628884604,
+              -0.35155831702023477,
+              98.78902461037069
+            ],
+            "hand_r_cm": [
+              21.79999525988718,
+              18.026859728725817,
+              138.56463288134913
+            ],
+            "foot_l_cm": [
+              -5.273442323039228,
+              -14.414052447736504,
+              14.414040467933361
+            ]
+          },
+          {
+            "frame": 36,
+            "max_bone_error_cm": 0.00019474115929852753,
+            "max_scale_error": 5.4240223477108884e-06,
+            "pelvis_cm": [
+              -0.3515716628884604,
+              -0.35155831702023477,
+              98.78902461037069
+            ],
+            "hand_r_cm": [
+              21.799994582002025,
+              19.373199253731457,
+              137.43533455090744
+            ],
+            "foot_l_cm": [
+              -5.273442323039228,
+              -14.414052447736504,
+              14.414040467933361
+            ]
+          },
+          {
+            "frame": 72,
+            "max_bone_error_cm": 0.00019474115929852753,
+            "max_scale_error": 5.4240223477108884e-06,
+            "pelvis_cm": [
+              -0.3515716628884604,
+              -0.35155831702023477,
+              98.78902461037069
+            ],
+            "hand_r_cm": [
+              21.79999525988718,
+              18.026859728725817,
+              138.56463288134913
+            ],
+            "foot_l_cm": [
+              -5.273442323039228,
+              -14.414052447736504,
+              14.414040467933361
+            ]
+          }
+        ],
+        "pose_max_cm": 0.00019474115929852753,
+        "pelvis_net_cm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "loop": true,
+        "asset": "/Game/PlayerHazmat/Animations/FirstPerson/AN_Player_FP_Crouch.AN_Player_FP_Crouch",
+        "same_skeleton": true,
+        "sampling_rate": 24,
+        "group": "FirstPerson"
+      }
+    },
+    "AN_Player_FP_Pickup": {
+      "file": "Animations/FirstPerson/AN_Player_FP_Pickup.fbx",
+      "seconds": 0.7916666666666666,
+      "loop": false,
+      "ue": {
+        "frames": 19,
+        "keys": 20,
+        "seconds": 0.7916666865348816,
+        "expected_seconds": 0.7916666666666666,
+        "sample_poses": [
+          {
+            "frame": 0,
+            "max_bone_error_cm": 0.00019474115929852753,
+            "max_scale_error": 5.4240223477108884e-06,
+            "pelvis_cm": [
+              -0.3515716628884604,
+              -0.35155831702023477,
+              98.78902461037069
+            ],
+            "hand_r_cm": [
+              10.799996969321946,
+              18.210987193530606,
+              105.9999627443054
+            ],
+            "foot_l_cm": [
+              -5.273442323039228,
+              -14.414052447736504,
+              14.414040467933361
+            ]
+          },
+          {
+            "frame": 9,
+            "max_bone_error_cm": 0.00019474115929852753,
+            "max_scale_error": 5.4240223477108884e-06,
+            "pelvis_cm": [
+              -0.3515716628884604,
+              -0.35155831702023477,
+              98.78902461037069
+            ],
+            "hand_r_cm": [
+              37.29110782526271,
+              14.605263832511051,
+              153.87043257960286
+            ],
+            "foot_l_cm": [
+              -5.273442323039228,
+              -14.414052447736504,
+              14.414040467933361
+            ]
+          },
+          {
+            "frame": 19,
+            "max_bone_error_cm": 0.00019474115929852753,
+            "max_scale_error": 5.4240223477108884e-06,
+            "pelvis_cm": [
+              -0.3515716628884604,
+              -0.35155831702023477,
+              98.78902461037069
+            ],
+            "hand_r_cm": [
+              29.100012596432343,
+              16.60000114092577,
+              152.49993764528733
+            ],
+            "foot_l_cm": [
+              -5.273442323039228,
+              -14.414052447736504,
+              14.414040467933361
+            ]
+          }
+        ],
+        "pose_max_cm": 0.00019474115929852753,
+        "pelvis_net_cm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "loop": false,
+        "asset": "/Game/PlayerHazmat/Animations/FirstPerson/AN_Player_FP_Pickup.AN_Player_FP_Pickup",
+        "same_skeleton": true,
+        "sampling_rate": 24,
+        "group": "FirstPerson"
+      }
+    },
+    "AN_Player_FP_Hold": {
+      "file": "Animations/FirstPerson/AN_Player_FP_Hold.fbx",
+      "seconds": 3.0,
+      "loop": true,
+      "ue": {
+        "frames": 72,
+        "keys": 73,
+        "seconds": 3.0,
+        "expected_seconds": 3.0,
+        "sample_poses": [
+          {
+            "frame": 0,
+            "max_bone_error_cm": 0.00019474115929852753,
+            "max_scale_error": 5.4240223477108884e-06,
+            "pelvis_cm": [
+              -0.3515716628884604,
+              -0.35155831702023477,
+              98.78902461037069
+            ],
+            "hand_r_cm": [
+              29.100006760888448,
+              16.599994021258325,
+              152.49996859550683
+            ],
+            "foot_l_cm": [
+              -5.273442323039228,
+              -14.414052447736504,
+              14.414040467933361
+            ]
+          },
+          {
+            "frame": 36,
+            "max_bone_error_cm": 0.00019474115929852753,
+            "max_scale_error": 5.4240223477108884e-06,
+            "pelvis_cm": [
+              -0.3515716628884604,
+              -0.35155831702023477,
+              98.78902461037069
+            ],
+            "hand_r_cm": [
+              29.600001381272175,
+              16.599999677260257,
+              152.4999722864131
+            ],
+            "foot_l_cm": [
+              -5.273442323039228,
+              -14.414052447736504,
+              14.414040467933361
+            ]
+          },
+          {
+            "frame": 72,
+            "max_bone_error_cm": 0.00019474115929852753,
+            "max_scale_error": 5.4240223477108884e-06,
+            "pelvis_cm": [
+              -0.3515716628884604,
+              -0.35155831702023477,
+              98.78902461037069
+            ],
+            "hand_r_cm": [
+              29.100006760888448,
+              16.599994021258325,
+              152.49996859550683
+            ],
+            "foot_l_cm": [
+              -5.273442323039228,
+              -14.414052447736504,
+              14.414040467933361
+            ]
+          }
+        ],
+        "pose_max_cm": 0.00019474115929852753,
+        "pelvis_net_cm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "loop": true,
+        "asset": "/Game/PlayerHazmat/Animations/FirstPerson/AN_Player_FP_Hold.AN_Player_FP_Hold",
+        "same_skeleton": true,
+        "sampling_rate": 24,
+        "group": "FirstPerson"
+      }
+    },
+    "AN_Player_FP_Hold_TwoHands": {
+      "file": "Animations/FirstPerson/AN_Player_FP_Hold_TwoHands.fbx",
+      "seconds": 3.0,
+      "loop": true,
+      "ue": {
+        "frames": 72,
+        "keys": 73,
+        "seconds": 3.0,
+        "expected_seconds": 3.0,
+        "sample_poses": [
+          {
+            "frame": 0,
+            "max_bone_error_cm": 0.00019474115929852753,
+            "max_scale_error": 5.4240223477108884e-06,
+            "pelvis_cm": [
+              -0.3515716628884604,
+              -0.35155831702023477,
+              98.78902461037069
+            ],
+            "hand_r_cm": [
+              33.50000166619654,
+              15.39999032701332,
+              154.89996628868482
+            ],
+            "foot_l_cm": [
+              -5.273442323039228,
+              -14.414052447736504,
+              14.414040467933361
+            ]
+          },
+          {
+            "frame": 36,
+            "max_bone_error_cm": 0.00019474115929852753,
+            "max_scale_error": 5.4240223477108884e-06,
+            "pelvis_cm": [
+              -0.3515716628884604,
+              -0.35155831702023477,
+              98.78902461037069
+            ],
+            "hand_r_cm": [
+              33.99999819605374,
+              15.399991409639549,
+              154.89997518184094
+            ],
+            "foot_l_cm": [
+              -5.273442323039228,
+              -14.414052447736504,
+              14.414040467933361
+            ]
+          },
+          {
+            "frame": 72,
+            "max_bone_error_cm": 0.00019474115929852753,
+            "max_scale_error": 5.4240223477108884e-06,
+            "pelvis_cm": [
+              -0.3515716628884604,
+              -0.35155831702023477,
+              98.78902461037069
+            ],
+            "hand_r_cm": [
+              33.50000166619654,
+              15.39999032701332,
+              154.89996628868482
+            ],
+            "foot_l_cm": [
+              -5.273442323039228,
+              -14.414052447736504,
+              14.414040467933361
+            ]
+          }
+        ],
+        "pose_max_cm": 0.00019474115929852753,
+        "pelvis_net_cm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "loop": true,
+        "asset": "/Game/PlayerHazmat/Animations/FirstPerson/AN_Player_FP_Hold_TwoHands.AN_Player_FP_Hold_TwoHands",
+        "same_skeleton": true,
+        "sampling_rate": 24,
+        "group": "FirstPerson"
+      }
+    },
+    "AN_Player_FP_Drop": {
+      "file": "Animations/FirstPerson/AN_Player_FP_Drop.fbx",
+      "seconds": 0.5833333333333334,
+      "loop": false,
+      "ue": {
+        "frames": 14,
+        "keys": 15,
+        "seconds": 0.5833333134651184,
+        "expected_seconds": 0.5833333333333334,
+        "sample_poses": [
+          {
+            "frame": 0,
+            "max_bone_error_cm": 0.00019474115929852753,
+            "max_scale_error": 5.4240223477108884e-06,
+            "pelvis_cm": [
+              -0.3515716628884604,
+              -0.35155831702023477,
+              98.78902461037069
+            ],
+            "hand_r_cm": [
+              29.100006760888448,
+              16.599994021258325,
+              152.49996859550683
+            ],
+            "foot_l_cm": [
+              -5.273442323039228,
+              -14.414052447736504,
+              14.414040467933361
+            ]
+          },
+          {
+            "frame": 7,
+            "max_bone_error_cm": 0.00019474115929852753,
+            "max_scale_error": 5.4240223477108884e-06,
+            "pelvis_cm": [
+              -0.3515716628884604,
+              -0.35155831702023477,
+              98.78902461037069
+            ],
+            "hand_r_cm": [
+              29.9976743363492,
+              14.715047050094501,
+              148.81140804527337
+            ],
+            "foot_l_cm": [
+              -5.273442323039228,
+              -14.414052447736504,
+              14.414040467933361
+            ]
+          },
+          {
+            "frame": 14,
+            "max_bone_error_cm": 0.00019474115929852753,
+            "max_scale_error": 5.4240223477108884e-06,
+            "pelvis_cm": [
+              -0.3515716628884604,
+              -0.35155831702023477,
+              98.78902461037069
+            ],
+            "hand_r_cm": [
+              10.799985368796406,
+              18.210988696092304,
+              105.9999600797048
+            ],
+            "foot_l_cm": [
+              -5.273442323039228,
+              -14.414052447736504,
+              14.414040467933361
+            ]
+          }
+        ],
+        "pose_max_cm": 0.00019474115929852753,
+        "pelvis_net_cm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "loop": false,
+        "asset": "/Game/PlayerHazmat/Animations/FirstPerson/AN_Player_FP_Drop.AN_Player_FP_Drop",
+        "same_skeleton": true,
+        "sampling_rate": 24,
+        "group": "FirstPerson"
+      }
+    },
+    "AN_Player_FP_Inspect": {
+      "file": "Animations/FirstPerson/AN_Player_FP_Inspect.fbx",
+      "seconds": 3.0,
+      "loop": false,
+      "ue": {
+        "frames": 72,
+        "keys": 73,
+        "seconds": 3.0,
+        "expected_seconds": 3.0,
+        "sample_poses": [
+          {
+            "frame": 0,
+            "max_bone_error_cm": 0.00019474115929852753,
+            "max_scale_error": 5.4240223477108884e-06,
+            "pelvis_cm": [
+              -0.3515716628884604,
+              -0.35155831702023477,
+              98.78902461037069
+            ],
+            "hand_r_cm": [
+              29.100006760888448,
+              16.599994021258325,
+              152.49996859550683
+            ],
+            "foot_l_cm": [
+              -5.273442323039228,
+              -14.414052447736504,
+              14.414040467933361
+            ]
+          },
+          {
+            "frame": 36,
+            "max_bone_error_cm": 0.00019474115929852753,
+            "max_scale_error": 5.4240223477108884e-06,
+            "pelvis_cm": [
+              -0.3515716628884604,
+              -0.35155831702023477,
+              98.78902461037069
+            ],
+            "hand_r_cm": [
+              32.60002681202199,
+              12.100005264162819,
+              159.19993537703778
+            ],
+            "foot_l_cm": [
+              -5.273442323039228,
+              -14.414052447736504,
+              14.414040467933361
+            ]
+          },
+          {
+            "frame": 72,
+            "max_bone_error_cm": 0.00019474115929852753,
+            "max_scale_error": 5.4240223477108884e-06,
+            "pelvis_cm": [
+              -0.3515716628884604,
+              -0.35155831702023477,
+              98.78902461037069
+            ],
+            "hand_r_cm": [
+              29.099995358792775,
+              16.60000168379486,
+              152.4999735775306
+            ],
+            "foot_l_cm": [
+              -5.273442323039228,
+              -14.414052447736504,
+              14.414040467933361
+            ]
+          }
+        ],
+        "pose_max_cm": 0.00019474115929852753,
+        "pelvis_net_cm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "loop": false,
+        "asset": "/Game/PlayerHazmat/Animations/FirstPerson/AN_Player_FP_Inspect.AN_Player_FP_Inspect",
+        "same_skeleton": true,
+        "sampling_rate": 24,
+        "group": "FirstPerson"
+      }
+    },
+    "AN_Player_FP_Interact": {
+      "file": "Animations/FirstPerson/AN_Player_FP_Interact.fbx",
+      "seconds": 0.7916666666666666,
+      "loop": false,
+      "ue": {
+        "frames": 19,
+        "keys": 20,
+        "seconds": 0.7916666865348816,
+        "expected_seconds": 0.7916666666666666,
+        "sample_poses": [
+          {
+            "frame": 0,
+            "max_bone_error_cm": 0.00019474115929852753,
+            "max_scale_error": 5.4240223477108884e-06,
+            "pelvis_cm": [
+              -0.3515716628884604,
+              -0.35155831702023477,
+              98.78902461037069
+            ],
+            "hand_r_cm": [
+              10.799996969321946,
+              18.210987193530606,
+              105.9999627443054
+            ],
+            "foot_l_cm": [
+              -5.273442323039228,
+              -14.414052447736504,
+              14.414040467933361
+            ]
+          },
+          {
+            "frame": 9,
+            "max_bone_error_cm": 0.00019474115929852753,
+            "max_scale_error": 5.4240223477108884e-06,
+            "pelvis_cm": [
+              -0.3515716628884604,
+              -0.35155831702023477,
+              98.78902461037069
+            ],
+            "hand_r_cm": [
+              33.25951355752114,
+              12.985548906022453,
+              157.1773187402066
+            ],
+            "foot_l_cm": [
+              -5.273442323039228,
+              -14.414052447736504,
+              14.414040467933361
+            ]
+          },
+          {
+            "frame": 19,
+            "max_bone_error_cm": 0.00019474115929852753,
+            "max_scale_error": 5.4240223477108884e-06,
+            "pelvis_cm": [
+              -0.3515716628884604,
+              -0.35155831702023477,
+              98.78902461037069
+            ],
+            "hand_r_cm": [
+              10.79998948101026,
+              18.210970875599788,
+              105.9999599804024
+            ],
+            "foot_l_cm": [
+              -5.273442323039228,
+              -14.414052447736504,
+              14.414040467933361
+            ]
+          }
+        ],
+        "pose_max_cm": 0.00019474115929852753,
+        "pelvis_net_cm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "loop": false,
+        "asset": "/Game/PlayerHazmat/Animations/FirstPerson/AN_Player_FP_Interact.AN_Player_FP_Interact",
+        "same_skeleton": true,
+        "sampling_rate": 24,
+        "group": "FirstPerson"
+      }
+    },
+    "AN_Player_FP_Flashlight_Hold": {
+      "file": "Animations/FirstPerson/AN_Player_FP_Flashlight_Hold.fbx",
+      "seconds": 3.0,
+      "loop": true,
+      "ue": {
+        "frames": 72,
+        "keys": 73,
+        "seconds": 3.0,
+        "expected_seconds": 3.0,
+        "sample_poses": [
+          {
+            "frame": 0,
+            "max_bone_error_cm": 0.00019474115929852753,
+            "max_scale_error": 5.4240223477108884e-06,
+            "pelvis_cm": [
+              -0.3515716628884604,
+              -0.35155831702023477,
+              98.78902461037069
+            ],
+            "hand_r_cm": [
+              33.500009981201984,
+              15.3999866023805,
+              154.8999640636313
+            ],
+            "foot_l_cm": [
+              -5.273442323039228,
+              -14.414052447736504,
+              14.414040467933361
+            ]
+          },
+          {
+            "frame": 36,
+            "max_bone_error_cm": 0.00019474115929852753,
+            "max_scale_error": 5.4240223477108884e-06,
+            "pelvis_cm": [
+              -0.3515716628884604,
+              -0.35155831702023477,
+              98.78902461037069
+            ],
+            "hand_r_cm": [
+              33.999999232742624,
+              15.399973757000028,
+              154.89999378330762
+            ],
+            "foot_l_cm": [
+              -5.273442323039228,
+              -14.414052447736504,
+              14.414040467933361
+            ]
+          },
+          {
+            "frame": 72,
+            "max_bone_error_cm": 0.00019474115929852753,
+            "max_scale_error": 5.4240223477108884e-06,
+            "pelvis_cm": [
+              -0.3515716628884604,
+              -0.35155831702023477,
+              98.78902461037069
+            ],
+            "hand_r_cm": [
+              33.500009981201984,
+              15.3999866023805,
+              154.8999640636313
+            ],
+            "foot_l_cm": [
+              -5.273442323039228,
+              -14.414052447736504,
+              14.414040467933361
+            ]
+          }
+        ],
+        "pose_max_cm": 0.00019474115929852753,
+        "pelvis_net_cm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "loop": true,
+        "asset": "/Game/PlayerHazmat/Animations/FirstPerson/AN_Player_FP_Flashlight_Hold.AN_Player_FP_Flashlight_Hold",
+        "same_skeleton": true,
+        "sampling_rate": 24,
+        "group": "FirstPerson"
+      }
+    },
+    "AN_Player_FP_Flashlight_Equip": {
+      "file": "Animations/FirstPerson/AN_Player_FP_Flashlight_Equip.fbx",
+      "seconds": 0.7916666666666666,
+      "loop": false,
+      "ue": {
+        "frames": 19,
+        "keys": 20,
+        "seconds": 0.7916666865348816,
+        "expected_seconds": 0.7916666666666666,
+        "sample_poses": [
+          {
+            "frame": 0,
+            "max_bone_error_cm": 0.00019474115929852753,
+            "max_scale_error": 5.4240223477108884e-06,
+            "pelvis_cm": [
+              -0.3515716628884604,
+              -0.35155831702023477,
+              98.78902461037069
+            ],
+            "hand_r_cm": [
+              10.799996969321946,
+              18.210987193530606,
+              105.9999627443054
+            ],
+            "foot_l_cm": [
+              -5.273442323039228,
+              -14.414052447736504,
+              14.414040467933361
+            ]
+          },
+          {
+            "frame": 9,
+            "max_bone_error_cm": 0.00019474115929852753,
+            "max_scale_error": 5.4240223477108884e-06,
+            "pelvis_cm": [
+              -0.3515716628884604,
+              -0.35155831702023477,
+              98.78902461037069
+            ],
+            "hand_r_cm": [
+              28.27065232771495,
+              14.437492364232007,
+              145.3387558028784
+            ],
+            "foot_l_cm": [
+              -5.273442323039228,
+              -14.414052447736504,
+              14.414040467933361
+            ]
+          },
+          {
+            "frame": 19,
+            "max_bone_error_cm": 0.00019474115929852753,
+            "max_scale_error": 5.4240223477108884e-06,
+            "pelvis_cm": [
+              -0.3515716628884604,
+              -0.35155831702023477,
+              98.78902461037069
+            ],
+            "hand_r_cm": [
+              33.50001912987918,
+              15.399975644013807,
+              154.8999510531713
+            ],
+            "foot_l_cm": [
+              -5.273442323039228,
+              -14.414052447736504,
+              14.414040467933361
+            ]
+          }
+        ],
+        "pose_max_cm": 0.00019474115929852753,
+        "pelvis_net_cm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "loop": false,
+        "asset": "/Game/PlayerHazmat/Animations/FirstPerson/AN_Player_FP_Flashlight_Equip.AN_Player_FP_Flashlight_Equip",
+        "same_skeleton": true,
+        "sampling_rate": 24,
+        "group": "FirstPerson"
+      }
+    },
+    "AN_Player_FP_Flashlight_Unequip": {
+      "file": "Animations/FirstPerson/AN_Player_FP_Flashlight_Unequip.fbx",
+      "seconds": 0.7916666666666666,
+      "loop": false,
+      "ue": {
+        "frames": 19,
+        "keys": 20,
+        "seconds": 0.7916666865348816,
+        "expected_seconds": 0.7916666666666666,
+        "sample_poses": [
+          {
+            "frame": 0,
+            "max_bone_error_cm": 0.00019474115929852753,
+            "max_scale_error": 5.4240223477108884e-06,
+            "pelvis_cm": [
+              -0.3515716628884604,
+              -0.35155831702023477,
+              98.78902461037069
+            ],
+            "hand_r_cm": [
+              33.500009981201984,
+              15.3999866023805,
+              154.8999640636313
+            ],
+            "foot_l_cm": [
+              -5.273442323039228,
+              -14.414052447736504,
+              14.414040467933361
+            ]
+          },
+          {
+            "frame": 9,
+            "max_bone_error_cm": 0.00019474115929852753,
+            "max_scale_error": 5.4240223477108884e-06,
+            "pelvis_cm": [
+              -0.3515716628884604,
+              -0.35155831702023477,
+              98.78902461037069
+            ],
+            "hand_r_cm": [
+              24.69268929332581,
+              12.691738366276763,
+              138.64912734529662
+            ],
+            "foot_l_cm": [
+              -5.273442323039228,
+              -14.414052447736504,
+              14.414040467933361
+            ]
+          },
+          {
+            "frame": 19,
+            "max_bone_error_cm": 0.00019474115929852753,
+            "max_scale_error": 5.4240223477108884e-06,
+            "pelvis_cm": [
+              -0.3515716628884604,
+              -0.35155831702023477,
+              98.78902461037069
+            ],
+            "hand_r_cm": [
+              10.799998960163718,
+              18.210981243275384,
+              105.99997056878694
+            ],
+            "foot_l_cm": [
+              -5.273442323039228,
+              -14.414052447736504,
+              14.414040467933361
+            ]
+          }
+        ],
+        "pose_max_cm": 0.00019474115929852753,
+        "pelvis_net_cm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "loop": false,
+        "asset": "/Game/PlayerHazmat/Animations/FirstPerson/AN_Player_FP_Flashlight_Unequip.AN_Player_FP_Flashlight_Unequip",
+        "same_skeleton": true,
+        "sampling_rate": 24,
+        "group": "FirstPerson"
+      }
+    },
+    "AN_Player_FP_Flashlight_Walk": {
+      "file": "Animations/FirstPerson/AN_Player_FP_Flashlight_Walk.fbx",
+      "seconds": 2.3333333333333335,
+      "loop": true,
+      "ue": {
+        "frames": 56,
+        "keys": 57,
+        "seconds": 2.3333332538604736,
+        "expected_seconds": 2.3333333333333335,
+        "sample_poses": [
+          {
+            "frame": 0,
+            "max_bone_error_cm": 0.00019474115929852753,
+            "max_scale_error": 5.4240223477108884e-06,
+            "pelvis_cm": [
+              -0.3515716628884604,
+              -0.35155831702023477,
+              98.78902461037069
+            ],
+            "hand_r_cm": [
+              33.462925904559924,
+              15.400009755570991,
+              154.3656544862952
+            ],
+            "foot_l_cm": [
+              -5.273442323039228,
+              -14.414052447736504,
+              14.414040467933361
+            ]
+          },
+          {
+            "frame": 28,
+            "max_bone_error_cm": 0.00019474115929852753,
+            "max_scale_error": 5.4240223477108884e-06,
+            "pelvis_cm": [
+              -0.3515716628884604,
+              -0.35155831702023477,
+              98.78902461037069
+            ],
+            "hand_r_cm": [
+              33.45190153768612,
+              15.399695729250247,
+              154.3597524475482
+            ],
+            "foot_l_cm": [
+              -5.273442323039228,
+              -14.414052447736504,
+              14.414040467933361
+            ]
+          },
+          {
+            "frame": 56,
+            "max_bone_error_cm": 0.00019474115929852753,
+            "max_scale_error": 5.4240223477108884e-06,
+            "pelvis_cm": [
+              -0.3515716628884604,
+              -0.35155831702023477,
+              98.78902461037069
+            ],
+            "hand_r_cm": [
+              33.462925904559924,
+              15.400009755570991,
+              154.3656544862952
+            ],
+            "foot_l_cm": [
+              -5.273442323039228,
+              -14.414052447736504,
+              14.414040467933361
+            ]
+          }
+        ],
+        "pose_max_cm": 0.00019474115929852753,
+        "pelvis_net_cm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "loop": true,
+        "asset": "/Game/PlayerHazmat/Animations/FirstPerson/AN_Player_FP_Flashlight_Walk.AN_Player_FP_Flashlight_Walk",
+        "same_skeleton": true,
+        "sampling_rate": 24,
+        "group": "FirstPerson"
+      }
+    },
+    "AN_Player_FP_Flashlight_Run": {
+      "file": "Animations/FirstPerson/AN_Player_FP_Flashlight_Run.fbx",
+      "seconds": 1.25,
+      "loop": true,
+      "ue": {
+        "frames": 30,
+        "keys": 31,
+        "seconds": 1.25,
+        "expected_seconds": 1.25,
+        "sample_poses": [
+          {
+            "frame": 0,
+            "max_bone_error_cm": 0.00019474115929852753,
+            "max_scale_error": 5.4240223477108884e-06,
+            "pelvis_cm": [
+              -0.3515716628884604,
+              -0.35155831702023477,
+              98.78902461037069
+            ],
+            "hand_r_cm": [
+              33.80150286781919,
+              15.399989994023727,
+              155.0918929401862
+            ],
+            "foot_l_cm": [
+              -5.273442323039228,
+              -14.414052447736504,
+              14.414040467933361
+            ]
+          },
+          {
+            "frame": 15,
+            "max_bone_error_cm": 0.00019474115929852753,
+            "max_scale_error": 5.4240223477108884e-06,
+            "pelvis_cm": [
+              -0.3515716628884604,
+              -0.35155831702023477,
+              98.78902461037069
+            ],
+            "hand_r_cm": [
+              33.81668754830876,
+              15.399992637638672,
+              155.09190206593814
+            ],
+            "foot_l_cm": [
+              -5.273442323039228,
+              -14.414052447736504,
+              14.414040467933361
+            ]
+          },
+          {
+            "frame": 30,
+            "max_bone_error_cm": 0.00019474115929852753,
+            "max_scale_error": 5.4240223477108884e-06,
+            "pelvis_cm": [
+              -0.3515716628884604,
+              -0.35155831702023477,
+              98.78902461037069
+            ],
+            "hand_r_cm": [
+              33.80150286781919,
+              15.399989994023727,
+              155.0918929401862
+            ],
+            "foot_l_cm": [
+              -5.273442323039228,
+              -14.414052447736504,
+              14.414040467933361
+            ]
+          }
+        ],
+        "pose_max_cm": 0.00019474115929852753,
+        "pelvis_net_cm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "loop": true,
+        "asset": "/Game/PlayerHazmat/Animations/FirstPerson/AN_Player_FP_Flashlight_Run.AN_Player_FP_Flashlight_Run",
+        "same_skeleton": true,
+        "sampling_rate": 24,
+        "group": "FirstPerson"
+      }
+    },
+    "AN_Player_FP_Hit": {
+      "file": "Animations/FirstPerson/AN_Player_FP_Hit.fbx",
+      "seconds": 0.5833333333333334,
+      "loop": false,
+      "ue": {
+        "frames": 14,
+        "keys": 15,
+        "seconds": 0.5833333134651184,
+        "expected_seconds": 0.5833333333333334,
+        "sample_poses": [
+          {
+            "frame": 0,
+            "max_bone_error_cm": 0.00019474115929852753,
+            "max_scale_error": 5.4240223477108884e-06,
+            "pelvis_cm": [
+              -0.3515716628884604,
+              -0.35155831702023477,
+              98.78902461037069
+            ],
+            "hand_r_cm": [
+              10.799996969321946,
+              18.210987193530606,
+              105.9999627443054
+            ],
+            "foot_l_cm": [
+              -5.273442323039228,
+              -14.414052447736504,
+              14.414040467933361
+            ]
+          },
+          {
+            "frame": 7,
+            "max_bone_error_cm": 0.00019474115929852753,
+            "max_scale_error": 5.4240223477108884e-06,
+            "pelvis_cm": [
+              -0.3515716628884604,
+              -0.35155831702023477,
+              98.78902461037069
+            ],
+            "hand_r_cm": [
+              27.82411591981079,
+              31.114621052818812,
+              126.75397833309697
+            ],
+            "foot_l_cm": [
+              -5.273442323039228,
+              -14.414052447736504,
+              14.414040467933361
+            ]
+          },
+          {
+            "frame": 14,
+            "max_bone_error_cm": 0.00019474115929852753,
+            "max_scale_error": 5.4240223477108884e-06,
+            "pelvis_cm": [
+              -0.3515716628884604,
+              -0.35155831702023477,
+              98.78902461037069
+            ],
+            "hand_r_cm": [
+              10.799991423793157,
+              18.21098853115353,
+              105.99996082224041
+            ],
+            "foot_l_cm": [
+              -5.273442323039228,
+              -14.414052447736504,
+              14.414040467933361
+            ]
+          }
+        ],
+        "pose_max_cm": 0.00019474115929852753,
+        "pelvis_net_cm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "loop": false,
+        "asset": "/Game/PlayerHazmat/Animations/FirstPerson/AN_Player_FP_Hit.AN_Player_FP_Hit",
+        "same_skeleton": true,
+        "sampling_rate": 24,
+        "group": "FirstPerson"
+      }
+    }
+  },
+  "movement_speeds_cm_s": {
+    "Walk": 115.459,
+    "Run": 420.789,
+    "Crouch_Walk": 87.899
+  },
+  "camera": {
+    "height_from_floor_cm": 168,
+    "capsule_half_height_cm": 90,
+    "camera_z_relative_to_capsule_cm": 78,
+    "world_fov_deg": 90,
+    "initial_fp_fov_deg": 90,
+    "initial_fp_scale": 0.6
+  },
+  "normal_flip": "UE texture Flip Green Channel enabled on each Normal once; packaged PNG/JPG unchanged",
+  "runtime": {
+    "project": "UE_Player_Validation/PlayerValidation.uproject",
+    "map": "/Game/PlayerValidation/L_PlayerQA",
+    "executed_pie": true,
+    "completed": false,
+    "rhi": "NullRHI",
+    "events": [
+      {
+        "step": "InitialIdle",
+        "clip": "AN_Player_FP_Idle",
+        "speed_cm_s": 0.0
+      },
+      {
+        "step": "Walk_W",
+        "clip": "AN_Player_FP_Walk",
+        "speed_cm_s": 115.5
+      },
+      {
+        "step": "Run_ShiftW",
+        "clip": "AN_Player_FP_Idle",
+        "speed_cm_s": 0.0
+      },
+      {
+        "step": "Move_S",
+        "clip": "AN_Player_FP_Walk",
+        "speed_cm_s": 115.5
+      },
+      {
+        "step": "Move_A",
+        "clip": "AN_Player_FP_Walk",
+        "speed_cm_s": 115.5
+      },
+      {
+        "step": "Move_D",
+        "clip": "AN_Player_FP_Walk",
+        "speed_cm_s": 115.5
+      }
+    ],
+    "log": "UE_Player_Validation/Logs/PIE_Resume.log",
+    "run_transition_verified": false,
+    "graphical_validation": false,
+    "validation_only": true
+  },
+  "saved_ue_validation": {
+    "engine": "5.7.4-51494982+++UE5+Release-5.7",
+    "meshes": {
+      "SK_Player_FullBody": {
+        "triangles": 74978,
+        "uv_channels": 1,
+        "height_cm": 179.9999847361135,
+        "floor_cm": 5.097447797197674e-09,
+        "same_skeleton": true
+      },
+      "SK_Player_FP_Arms": {
+        "triangles": 12936,
+        "uv_channels": 2,
+        "height_cm": 15.8843994140625,
+        "floor_cm": 133.30252075195312,
+        "same_skeleton": true
+      }
+    },
+    "materials": {
+      "FullBody": {
+        "tangent": true,
+        "maps": 4
+      },
+      "FirstPerson": {
+        "tangent": true,
+        "maps": 4
+      }
+    },
+    "animations": {
+      "AN_Player_Idle": {
+        "seconds": 4.0,
+        "keys": 97,
+        "same_skeleton": true
+      },
+      "AN_Player_Walk": {
+        "seconds": 2.3333332538604736,
+        "keys": 57,
+        "same_skeleton": true
+      },
+      "AN_Player_Run": {
+        "seconds": 1.25,
+        "keys": 31,
+        "same_skeleton": true
+      },
+      "AN_Player_Crouch_Idle": {
+        "seconds": 4.958333492279053,
+        "keys": 120,
+        "same_skeleton": true
+      },
+      "AN_Player_Crouch_Walk": {
+        "seconds": 3.9583332538604736,
+        "keys": 96,
+        "same_skeleton": true
+      },
+      "AN_Player_Jump": {
+        "seconds": 1.9583333730697632,
+        "keys": 48,
+        "same_skeleton": true
+      },
+      "AN_Player_Fall": {
+        "seconds": 3.0,
+        "keys": 73,
+        "same_skeleton": true
+      },
+      "AN_Player_Death": {
+        "seconds": 5.541666507720947,
+        "keys": 134,
+        "same_skeleton": true
+      },
+      "AN_Player_Hit_Head": {
+        "seconds": 1.8333333730697632,
+        "keys": 45,
+        "same_skeleton": true
+      },
+      "AN_Player_Hit_Stomach": {
+        "seconds": 1.5416666269302368,
+        "keys": 38,
+        "same_skeleton": true
+      },
+      "AN_Player_Fold_Arms": {
+        "seconds": 17.08333396911621,
+        "keys": 411,
+        "same_skeleton": true
+      },
+      "AN_Player_FP_Idle": {
+        "seconds": 4.0,
+        "keys": 97,
+        "same_skeleton": true
+      },
+      "AN_Player_FP_Walk": {
+        "seconds": 2.3333332538604736,
+        "keys": 57,
+        "same_skeleton": true
+      },
+      "AN_Player_FP_Run": {
+        "seconds": 1.25,
+        "keys": 31,
+        "same_skeleton": true
+      },
+      "AN_Player_FP_Crouch": {
+        "seconds": 3.0,
+        "keys": 73,
+        "same_skeleton": true
+      },
+      "AN_Player_FP_Pickup": {
+        "seconds": 0.7916666865348816,
+        "keys": 20,
+        "same_skeleton": true
+      },
+      "AN_Player_FP_Hold": {
+        "seconds": 3.0,
+        "keys": 73,
+        "same_skeleton": true
+      },
+      "AN_Player_FP_Hold_TwoHands": {
+        "seconds": 3.0,
+        "keys": 73,
+        "same_skeleton": true
+      },
+      "AN_Player_FP_Drop": {
+        "seconds": 0.5833333134651184,
+        "keys": 15,
+        "same_skeleton": true
+      },
+      "AN_Player_FP_Inspect": {
+        "seconds": 3.0,
+        "keys": 73,
+        "same_skeleton": true
+      },
+      "AN_Player_FP_Interact": {
+        "seconds": 0.7916666865348816,
+        "keys": 20,
+        "same_skeleton": true
+      },
+      "AN_Player_FP_Flashlight_Hold": {
+        "seconds": 3.0,
+        "keys": 73,
+        "same_skeleton": true
+      },
+      "AN_Player_FP_Flashlight_Equip": {
+        "seconds": 0.7916666865348816,
+        "keys": 20,
+        "same_skeleton": true
+      },
+      "AN_Player_FP_Flashlight_Unequip": {
+        "seconds": 0.7916666865348816,
+        "keys": 20,
+        "same_skeleton": true
+      },
+      "AN_Player_FP_Flashlight_Walk": {
+        "seconds": 2.3333332538604736,
+        "keys": 57,
+        "same_skeleton": true
+      },
+      "AN_Player_FP_Flashlight_Run": {
+        "seconds": 1.25,
+        "keys": 31,
+        "same_skeleton": true
+      },
+      "AN_Player_FP_Hit": {
+        "seconds": 0.5833333134651184,
+        "keys": 15,
+        "same_skeleton": true
+      }
+    },
+    "sockets": {
+      "Socket_Item_R": {
+        "SK_Player_FullBody": {
+          "bone": "hand_r",
+          "present": true,
+          "relative_error_cm": 0.0,
+          "rotation_error_deg": 0.0
+        },
+        "SK_Player_FP_Arms": {
+          "bone": "hand_r",
+          "present": true,
+          "relative_error_cm": 0.0,
+          "rotation_error_deg": 0.0
+        }
+      },
+      "Socket_Item_L": {
+        "SK_Player_FullBody": {
+          "bone": "hand_l",
+          "present": true,
+          "relative_error_cm": 0.0,
+          "rotation_error_deg": 0.0
+        },
+        "SK_Player_FP_Arms": {
+          "bone": "hand_l",
+          "present": true,
+          "relative_error_cm": 0.0,
+          "rotation_error_deg": 0.0
+        }
+      },
+      "Socket_Flashlight_R": {
+        "SK_Player_FullBody": {
+          "bone": "hand_r",
+          "present": true,
+          "relative_error_cm": 0.0,
+          "rotation_error_deg": 0.0
+        },
+        "SK_Player_FP_Arms": {
+          "bone": "hand_r",
+          "present": true,
+          "relative_error_cm": 0.0,
+          "rotation_error_deg": 0.0
+        }
+      }
+    },
+    "notifies": {
+      "AttachItem": 0.375,
+      "ReleaseItem": 0.25,
+      "InteractContact": 0.4166666567325592,
+      "EquipFlashlight": 0.1666666716337204,
+      "UnequipFlashlight": 0.6666666865348816
+    }
+  },
+  "source_hashes": {
+    "Player_Initial.blend": {
+      "baseline_sha256": "a62dba720540a89f6bce6f573ec73a9f8aac24c0ac476efdf465d7b0b2d9e1d0",
+      "current_sha256": "a62dba720540a89f6bce6f573ec73a9f8aac24c0ac476efdf465d7b0b2d9e1d0",
+      "match": true
+    },
+    "Player_Phase1.blend": {
+      "baseline_sha256": "faf86c8781899433b79ec8d30b21cd0467243d9140e5f380c723e1cb8f3b1a96",
+      "current_sha256": "ee9c9334886ca28d233e38c2e3fb9ee64e3f03d73b311b8f643f0261a575f129",
+      "match": false
+    },
+    "Player_Phase2.blend": {
+      "baseline_sha256": "0488bd7fc2f1af7909cf594d468d4ab3711639d100d89ea641c6934029d6b58c",
+      "current_sha256": "0488bd7fc2f1af7909cf594d468d4ab3711639d100d89ea641c6934029d6b58c",
+      "match": true
+    },
+    "Player_Phase4.blend": {
+      "baseline_sha256": "efad130ff770d4d4d7ec88b2b59deb46a8e2bb0a6363ddc655e1ac506b4d6cc3",
+      "current_sha256": "efad130ff770d4d4d7ec88b2b59deb46a8e2bb0a6363ddc655e1ac506b4d6cc3",
+      "match": true
+    },
+    "Player_Phase5.blend": {
+      "baseline_sha256": "e56de24e2adebeaa12d20f0674b1d9a7083886a182ab8270ed2405636e03feb4",
+      "current_sha256": "e56de24e2adebeaa12d20f0674b1d9a7083886a182ab8270ed2405636e03feb4",
+      "match": true
+    }
+  },
+  "residual_contacts": {
+    "Pickup": {
+      "frame": "8.6",
+      "depth_mm": 4.046647071838379
+    },
+    "Hold": {
+      "frame": "13.0",
+      "depth_mm": 0.04209783673286404
+    },
+    "Hold_TwoHands": {
+      "frame": "1.0",
+      "depth_mm": 0.0
+    },
+    "Drop": {
+      "frame": "9.4",
+      "depth_mm": 2.622966766357422
+    },
+    "Inspect": {
+      "frame": "61.0",
+      "depth_mm": 0.04212391376495327
+    },
+    "Interact": {
+      "frame": "1.0",
+      "depth_mm": 0.0
+    },
+    "Flashlight_Hold": {
+      "frame": "1.0",
+      "depth_mm": 0.0
+    },
+    "Flashlight_Equip": {
+      "frame": "5.0",
+      "depth_mm": 0.0
+    },
+    "Flashlight_Unequip": {
+      "frame": "1.0",
+      "depth_mm": 0.0
+    },
+    "Flashlight_Walk": {
+      "frame": "1.0",
+      "depth_mm": 0.0
+    },
+    "Flashlight_Run": {
+      "frame": "1.0",
+      "depth_mm": 0.0
+    }
+  },
+  "validation_issues": [],
+  "migrate_dependencies": {
+    "assets": 40,
+    "external_game_dependencies": {}
+  }
+}
